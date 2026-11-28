@@ -250,6 +250,14 @@
   </style>
 </head>
 <body>
+  <div id="lockScreen" style="display:none;max-width:420px;margin:60px auto;padding:24px;border-radius:18px;background:var(--card);border:1px solid var(--border);text-align:center;">
+    <div style="font-size:36px;margin-bottom:10px;">🔒</div>
+    <div style="font-size:18px;font-weight:700;margin-bottom:8px;">Доступ закрыт</div>
+    <div id="lockMsg" style="font-size:13.5px;color:var(--muted);line-height:1.5;">
+      Инструмент доступен только для подписчиков закрытого чата «От тенге к миллионам».
+    </div>
+  </div>
+
   <div class="container">
     <div class="hero-banner">
       <div class="hero-left">
@@ -355,6 +363,24 @@
   </div>
 
   <script>
+    const tgInitData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || "";
+
+    async function checkAccess() {
+      try {
+        const res = await fetch("/api/auth", {
+          method: "POST",
+          headers: { "X-Telegram-Init-Data": tgInitData }
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          document.querySelector(".container").style.display = "none";
+          document.getElementById("lockMsg").textContent = err.detail || "Доступ только для подписчиков закрытого чата.";
+          document.getElementById("lockScreen").style.display = "block";
+        }
+      } catch {}
+    }
+    checkAccess();
+
     const themeBtn = document.getElementById("themeBtn");
     function setLight(isLight) {
       document.body.classList.toggle("light", isLight);
@@ -446,7 +472,9 @@
       if (!q) { dropdown.classList.remove("open"); return; }
       timer = setTimeout(async () => {
         try {
-          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
+            headers: { "X-Telegram-Init-Data": tgInitData }
+          });
           const data = await res.json();
           if (!data.results || !data.results.length) { dropdown.classList.remove("open"); return; }
           dropdown.innerHTML = data.results.map(x => `
@@ -569,7 +597,7 @@
       try {
         const resp = await fetch("/api/analyze", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": tgInitData },
           body: JSON.stringify({ positions: valid.map(p => ({ ticker: p.ticker, weight: p.weight })) })
         });
         const data = await resp.json();
