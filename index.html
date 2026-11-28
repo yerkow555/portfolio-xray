@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Рентген портфеля — От тенге к миллионам</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #07090b;
+      --card: #111418;
+      --input: #0a0d10;
+      --surface-2: #161b21;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(56, 189, 248, 0.35);
+      --text: #f3f4f6;
+      --muted: #8b95a5;
+      --cyan: #38bdf8;
+      --teal: #14b8a6;
+      --gold: #fde047;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+
+    body.light {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --input: #f8fafc;
+      --surface-2: #eef2f6;
+      --border: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(14, 165, 233, 0.45);
+      --text: #0f172a;
+      --muted: #64748b;
+      --cyan: #0284c7;
+      --teal: #0d9488;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 14px 12px 44px;
+      transition: background 0.2s, color 0.2s;
+    }
+    .container { max-width: 460px; margin: 0 auto; }
+
+    .hero-banner {
+      background: linear-gradient(120deg, #0b3944 0%, #116f7e 65%, #168f9e 100%);
+      border-radius: 18px;
+      padding: 15px 16px;
+      margin-bottom: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: #fff;
+    }
+    .hero-left { display: flex; align-items: center; gap: 12px; }
+    .hero-badge {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: rgba(7, 9, 11, 0.42);
+      border: 2px solid rgba(253, 224, 71, 0.75);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 17px; color: var(--gold); flex-shrink: 0;
+    }
+    .hero-title { font-size: 17px; font-weight: 700; line-height: 1.2; }
+    .hero-sub { font-size: 12px; color: var(--gold); margin-top: 3px; font-weight: 500; }
+    .theme-btn {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff; border-radius: 99px;
+      padding: 6px 10px; font-size: 13px; cursor: pointer; flex-shrink: 0;
+    }
+
+    .section-label {
+      font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.7px; color: var(--muted); margin: 18px 2px 9px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px;
+      margin-bottom: 12px;
+    }
+
+    .summary-hero {
+      background: linear-gradient(145deg, #102432 0%, #0d3a49 100%);
+      color: #f8fafc;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .sh-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: #94a3b8; font-weight: 700; }
+    .sh-main { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0 10px; gap: 10px; }
+    .sh-beta { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; }
+    .sh-pill {
+      font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px;
+      background: rgba(239, 68, 68, 0.2); color: #fca5a5;
+    }
+    .sh-pill.good { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .sh-pill.mid { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .sh-meta {
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      font-size: 12px; color: #cbd5e1;
+      padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .search-wrap { position: relative; margin-bottom: 12px; }
+    .search-row { display: flex; gap: 8px; }
+    .input {
+      width: 100%; background: var(--input); border: 1px solid var(--border);
+      border-radius: 12px; padding: 11px 13px; color: var(--text);
+      font-size: 15px; outline: none;
+    }
+    .input:focus { border-color: var(--cyan); }
+    .btn-add {
+      background: var(--surface-2); border: 1px solid var(--border-strong);
+      color: var(--cyan); border-radius: 12px; padding: 0 14px;
+      font-weight: 700; font-size: 19px; cursor: pointer;
+    }
+    .dropdown {
+      position: absolute; left: 0; right: 0; top: calc(100% + 6px);
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 13px; max-height: 230px; overflow-y: auto;
+      z-index: 40; display: none; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+    }
+    .dropdown.open { display: block; }
+    .drop-item {
+      padding: 10px 13px; display: flex; justify-content: space-between;
+      align-items: center; gap: 10px; cursor: pointer;
+      border-bottom: 1px solid var(--border);
+    }
+    .drop-item:last-child { border-bottom: none; }
+    .drop-item:hover { background: var(--surface-2); }
+    .drop-sym { font-weight: 700; font-size: 14px; }
+    .drop-name { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+    .drop-exch { font-size: 11px; color: var(--cyan); background: rgba(56, 189, 248, 0.12); padding: 2px 7px; border-radius: 6px; }
+
+    .pos-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .pos-row {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--input); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 10px;
+    }
+    .pos-info { flex: 1; min-width: 0; }
+    .pos-ticker { font-weight: 700; font-size: 14.5px; }
+    .pos-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .weight-box {
+      display: flex; align-items: center; background: var(--card);
+      border: 1px solid var(--border); border-radius: 10px; padding: 0 8px; width: 84px;
+    }
+    .weight-input {
+      width: 100%; background: transparent; border: none; color: var(--text);
+      font-size: 15px; font-weight: 600; text-align: right; padding: 7px 3px; outline: none;
+    }
+    .weight-pct { color: var(--muted); font-size: 13px; font-weight: 600; }
+    .btn-del { background: none; border: none; color: var(--muted); font-size: 19px; cursor: pointer; padding: 4px 6px; }
+    .btn-del:hover { color: var(--red); }
+
+    .sum-bar { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 12px; }
+    .sum-ok { color: var(--green); font-weight: 700; }
+    .sum-warn { color: var(--amber); font-weight: 700; }
+    .btn-link { background: none; border: none; color: var(--cyan); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+
+    .btn-primary {
+      width: 100%; background: linear-gradient(120deg, #0ea5e9, #14b8a6);
+      border: none; border-radius: 13px; padding: 13px 16px;
+      color: #03151a; font-size: 15.5px; font-weight: 800; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.55; cursor: wait; }
+    .error-box {
+      display: none; margin-top: 10px; background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35); color: var(--red);
+      border-radius: 11px; padding: 10px 12px; font-size: 13px;
+    }
+
+    #results { display: none; }
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
+    .kpi-card.hl { border-color: var(--border-strong); }
+    .kpi-title { font-size: 13px; font-weight: 600; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .kpi-val { font-size: 25px; font-weight: 800; margin-top: 8px; }
+    .kpi-foot { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+    .c-green { color: var(--green); }
+    .c-cyan { color: var(--cyan); }
+    .c-amber { color: var(--amber); }
+    .c-red { color: var(--red); }
+
+    .stat-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13.5px;
+    }
+    .stat-row:last-child { border-bottom: none; padding-bottom: 2px; }
+    .stat-k { color: var(--muted); }
+    .stat-v { font-weight: 700; text-align: right; }
+
+    .insight-block {
+      padding: 11px 13px; border-radius: 12px; background: var(--input);
+      border-left: 3px solid var(--cyan); margin-bottom: 9px; font-size: 13.5px;
+    }
+    .insight-block:last-child { margin-bottom: 0; }
+    .insight-title { font-size: 11.5px; font-weight: 700; color: var(--cyan); text-transform: uppercase; margin-bottom: 4px; }
+
+    .crisis-item { padding: 11px 0; border-bottom: 1px solid var(--border); }
+    .crisis-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .crisis-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+    .crisis-name { font-size: 13.5px; font-weight: 600; }
+    .proxy-tag { font-size: 10.5px; color: var(--muted); }
+    .bar-pair { display: flex; flex-direction: column; gap: 5px; }
+    .bar-line { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .bar-lbl { width: 74px; color: var(--muted); flex-shrink: 0; }
+    .bar-track { flex: 1; height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; }
+    .bar-num { width: 48px; text-align: right; font-weight: 700; flex-shrink: 0; }
+
+    .risk-card {
+      background: var(--input); border: 1px solid var(--border);
+      border-radius: 13px; padding: 11px 12px; margin-bottom: 8px;
+    }
+    .risk-card:last-child { margin-bottom: 0; }
+    .risk-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .factor-pill {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px;
+      background: rgba(56, 189, 248, 0.14); color: var(--cyan); white-space: nowrap;
+    }
+    .factor-pill.warn { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+    .factor-pill.safe { background: rgba(34, 197, 94, 0.15); color: var(--green); }
+    .risk-metrics {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 9px; padding: 7px 8px; margin-bottom: 7px; text-align: center;
+    }
+    .rm-lbl { font-size: 10.5px; color: var(--muted); }
+    .rm-val { font-size: 14px; font-weight: 700; margin-top: 1px; }
+    .risk-profile { font-size: 12px; color: var(--muted); }
+
+    .verdict-card {
+      background: linear-gradient(145deg, #102432, #0d3a49);
+      color: #f0f9ff; border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px; padding: 15px; font-size: 14px;
+    }
+    .footer-note { text-align: center; font-size: 11.5px; color: var(--muted); margin-top: 22px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="hero-banner">
+      <div class="hero-left">
+        <div class="hero-badge">₸</div>
+        <div>
+          <div class="hero-title">Рентген портфеля</div>
+          <div class="hero-sub">для канала «От тенге к миллионам»</div>
+        </div>
+      </div>
+      <button id="themeBtn" class="theme-btn" title="Сменить тему">☀️</button>
+    </div>
+
+    <div class="section-label">Состав портфеля (акции и ETF)</div>
+    <div class="card">
+      <div class="search-wrap">
+        <div class="search-row">
+          <input id="searchInput" class="input" type="text" placeholder="Поиск: VOO, VWRA.L, NVDA, KSPI..." autocomplete="off" />
+          <button id="addDirectBtn" class="btn-add" title="Добавить тикер">+</button>
+        </div>
+        <div id="dropdown" class="dropdown"></div>
+      </div>
+
+      <div id="posList" class="pos-list"></div>
+
+      <div class="sum-bar">
+        <div id="sumStatus">Сумма долей: <span class="sum-ok">100%</span></div>
+        <button id="normalizeBtn" class="btn-link">Выровнять до 100%</button>
+      </div>
+
+      <button id="analyzeBtn" class="btn-primary">Запустить анализ портфеля</button>
+      <div id="errorBox" class="error-box"></div>
+    </div>
+
+    <div id="results">
+      <div class="section-label">Общий профиль риска</div>
+      <div class="summary-hero">
+        <div class="sh-label">Бета портфеля относительно S&P 500</div>
+        <div class="sh-main">
+          <div id="kpiBeta" class="sh-beta">—</div>
+          <div id="kpiBetaTag" class="sh-pill">—</div>
+        </div>
+        <div class="sh-meta">
+          <span id="shCagr">5л CAGR: —</span>
+          <span id="shAlpha">Альфа: —</span>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card hl">
+          <div class="kpi-title">Expected Shortfall</div>
+          <div class="kpi-sub">Худшие 5% месяцев</div>
+          <div id="kpiES" class="kpi-val c-red">—</div>
+          <div class="kpi-foot">средний убыток в стрессе</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">Sharpe Ratio</div>
+          <div class="kpi-sub">Риск / доходность</div>
+          <div id="kpiSharpe" class="kpi-val c-cyan">—</div>
+          <div id="kpiSharpeBench" class="kpi-foot">S&P 500: —</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="stat-row"><span class="stat-k">Доходность (5л CAGR vs S&P)</span><span id="stCagr" class="stat-v">—</span></div>
+        <div class="stat-row"><span class="stat-k">Sortino Ratio (риск падений)</span><span id="stSortino" class="stat-v">—</span></div>
+        <div class="stat-row"><span class="stat-k">Годовая волатильность</span><span id="stVol" class="stat-v">—</span></div>
+        <div class="stat-row"><span class="stat-k">Реальная доля Tech (с ETF)</span><span id="stTech" class="stat-v c-cyan">—</span></div>
+      </div>
+
+      <div class="section-label">Разбор простыми словами</div>
+      <div class="card">
+        <div class="insight-block">
+          <div class="insight-title">Реакция на движение рынка</div>
+          <div id="txtBeta">—</div>
+        </div>
+        <div class="insight-block" style="border-left-color: var(--amber);">
+          <div class="insight-title" style="color: var(--amber);">Концентрация и Топ-5</div>
+          <div id="txtConc">—</div>
+        </div>
+        <div class="insight-block" style="border-left-color: var(--teal);">
+          <div class="insight-title" style="color: var(--teal);">Ширина рынка и сектора</div>
+          <div id="txtTech">—</div>
+        </div>
+      </div>
+
+      <div class="section-label">Стресс-тест: если повторятся кризисы</div>
+      <div class="card" id="crisesList"></div>
+
+      <div class="section-label">Позиции по вкладу в риск</div>
+      <div class="card" id="riskPositions"></div>
+
+      <div class="section-label">Структура по секторам</div>
+      <div class="card" id="sectorsBox"></div>
+
+      <div class="section-label">Итоговый вывод (Risk-Adjusted)</div>
+      <div id="verdictBox" class="verdict-card">—</div>
+    </div>
+
+    <div class="footer-note">
+      Исторические данные не гарантируют будущей доходности.<br />
+      Инструмент канала «От тенге к миллионам»
+    </div>
+  </div>
+
+  <script>
+    const themeBtn = document.getElementById("themeBtn");
+    function setLight(isLight) {
+      document.body.classList.toggle("light", isLight);
+      themeBtn.textContent = isLight ? "🌙" : "☀️";
+    }
+    if (window.Telegram && window.Telegram.WebApp) {
+      const tg = window.Telegram.WebApp;
+      tg.ready();
+      tg.expand();
+      if (tg.colorScheme === "light") setLight(true);
+    }
+    themeBtn.addEventListener("click", () => setLight(!document.body.classList.contains("light")));
+
+    let portfolio = [
+      { ticker: "VOO", name: "Vanguard S&P 500 ETF", weight: 45 },
+      { ticker: "NVDA", name: "NVIDIA Corporation", weight: 25 },
+      { ticker: "AAPL", name: "Apple Inc.", weight: 15 },
+      { ticker: "KO", name: "The Coca-Cola Company", weight: 15 },
+    ];
+
+    const posListEl = document.getElementById("posList");
+    const sumStatusEl = document.getElementById("sumStatus");
+    const searchInput = document.getElementById("searchInput");
+    const dropdown = document.getElementById("dropdown");
+    const errorBox = document.getElementById("errorBox");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+
+    function esc(s) {
+      const d = document.createElement("div");
+      d.textContent = String(s);
+      return d.innerHTML;
+    }
+
+    function totalWeight() {
+      return portfolio.reduce((a, p) => a + (parseFloat(p.weight) || 0), 0);
+    }
+
+    function renderPortfolio() {
+      posListEl.innerHTML = portfolio.map((p, i) => `
+        <div class="pos-row">
+          <div class="pos-info">
+            <div class="pos-ticker">${esc(p.ticker)}</div>
+            <div class="pos-sub">${esc(p.name || "Актив")}</div>
+          </div>
+          <div class="weight-box">
+            <input class="weight-input" type="number" min="0" max="100" step="0.5" value="${p.weight}" data-idx="${i}" />
+            <span class="weight-pct">%</span>
+          </div>
+          <button class="btn-del" data-del="${i}">×</button>
+        </div>
+      `).join("");
+
+      posListEl.querySelectorAll(".weight-input").forEach(inp => {
+        inp.addEventListener("input", e => {
+          portfolio[Number(e.target.dataset.idx)].weight = parseFloat(e.target.value) || 0;
+          updateSumUI();
+        });
+      });
+      posListEl.querySelectorAll(".btn-del").forEach(btn => {
+        btn.addEventListener("click", e => {
+          portfolio.splice(Number(e.target.dataset.del), 1);
+          renderPortfolio();
+        });
+      });
+      updateSumUI();
+    }
+
+    function updateSumUI() {
+      const s = Math.round(totalWeight() * 10) / 10;
+      sumStatusEl.innerHTML = `Сумма долей: <span class="${Math.abs(s - 100) < 0.2 ? "sum-ok" : "sum-warn"}">${s}%</span>`;
+    }
+
+    function addTicker(symbol, name) {
+      const sym = symbol.trim().toUpperCase();
+      if (!sym) return;
+      if (!portfolio.some(p => p.ticker === sym)) {
+        const rem = Math.max(0, Math.round((100 - totalWeight()) * 10) / 10);
+        portfolio.push({ ticker: sym, name: name || sym, weight: rem > 0 ? rem : 10 });
+        renderPortfolio();
+      }
+      searchInput.value = "";
+      dropdown.classList.remove("open");
+    }
+
+    let timer = null;
+    searchInput.addEventListener("input", () => {
+      clearTimeout(timer);
+      const q = searchInput.value.trim();
+      if (!q) { dropdown.classList.remove("open"); return; }
+      timer = setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+          const data = await res.json();
+          if (!data.results || !data.results.length) { dropdown.classList.remove("open"); return; }
+          dropdown.innerHTML = data.results.map(x => `
+            <div class="drop-item" data-sym="${esc(x.symbol)}" data-name="${esc(x.name)}">
+              <div><div class="drop-sym">${esc(x.symbol)}</div><div class="drop-name">${esc(x.name)}</div></div>
+              <span class="drop-exch">${esc(x.exchange || "GLOBAL")}</span>
+            </div>
+          `).join("");
+          dropdown.querySelectorAll(".drop-item").forEach(el => {
+            el.addEventListener("click", () => addTicker(el.dataset.sym, el.dataset.name));
+          });
+          dropdown.classList.add("open");
+        } catch { dropdown.classList.remove("open"); }
+      }, 220);
+    });
+
+    document.getElementById("addDirectBtn").addEventListener("click", () => addTicker(searchInput.value, searchInput.value.toUpperCase()));
+    searchInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addTicker(searchInput.value, searchInput.value.toUpperCase()); } });
+    document.addEventListener("click", e => { if (!e.target.closest(".search-wrap")) dropdown.classList.remove("open"); });
+    document.getElementById("normalizeBtn").addEventListener("click", () => {
+      const s = totalWeight();
+      if (s <= 0 || !portfolio.length) return;
+      portfolio = portfolio.map(p => ({ ...p, weight: Math.round((p.weight / s) * 1000) / 10 }));
+      renderPortfolio();
+    });
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+    }
+
+    function renderResults(data) {
+      const m = data.metrics;
+      const ex = data.explanations;
+
+      document.getElementById("kpiBeta").textContent = m.beta.toFixed(2);
+      const tag = document.getElementById("kpiBetaTag");
+      if (m.beta > 1.15) { tag.textContent = "Агрессивнее рынка"; tag.className = "sh-pill"; }
+      else if (m.beta < 0.85) { tag.textContent = "Защитный профиль"; tag.className = "sh-pill good"; }
+      else { tag.textContent = "На уровне рынка"; tag.className = "sh-pill mid"; }
+
+      document.getElementById("shCagr").textContent = `5л CAGR: ${m.cagr_pct > 0 ? "+" : ""}${m.cagr_pct}%`;
+      document.getElementById("shAlpha").textContent = `Альфа: ${m.alpha_pct > 0 ? "+" : ""}${m.alpha_pct}%`;
+
+      document.getElementById("kpiES").textContent = `${m.expected_shortfall_95_pct}%`;
+      document.getElementById("kpiSharpe").textContent = m.sharpe.toFixed(2);
+      document.getElementById("kpiSharpeBench").textContent = `S&P 500: ${m.bench_sharpe.toFixed(2)}`;
+
+      document.getElementById("stCagr").textContent = `${m.cagr_pct}% vs ${m.bench_cagr_pct}%`;
+      document.getElementById("stSortino").textContent = m.sortino.toFixed(2);
+      document.getElementById("stVol").textContent = `${m.volatility_pct}% / год`;
+      document.getElementById("stTech").textContent = `~${m.effective_tech_pct}%`;
+
+      document.getElementById("txtBeta").textContent = ex.beta;
+      document.getElementById("txtConc").textContent = ex.concentration;
+      document.getElementById("txtTech").textContent = ex.tech_breadth;
+      document.getElementById("verdictBox").textContent = ex.verdict;
+
+      document.getElementById("crisesList").innerHTML = data.crises.map(c => {
+        const pAbs = Math.min(100, Math.abs(c.portfolio_dd_pct));
+        const sAbs = Math.min(100, Math.abs(c.sp500_dd_pct));
+        const worse = c.portfolio_dd_pct < c.sp500_dd_pct;
+        return `
+          <div class="crisis-item">
+            <div class="crisis-head">
+              <div class="crisis-name">${esc(c.name)}</div>
+              ${c.used_proxy ? '<span class="proxy-tag">через прокси</span>' : ''}
+            </div>
+            <div class="bar-pair">
+              <div class="bar-line">
+                <span class="bar-lbl">Портфель</span>
+                <div class="bar-track"><div class="bar-fill" style="width:${pAbs}%;background:${worse ? "var(--red)" : "var(--amber)"}"></div></div>
+                <span class="bar-num ${worse ? "c-red" : "c-amber"}">${c.portfolio_dd_pct}%</span>
+              </div>
+              <div class="bar-line">
+                <span class="bar-lbl">S&P 500</span>
+                <div class="bar-track"><div class="bar-fill" style="width:${sAbs}%;background:#64748b"></div></div>
+                <span class="bar-num">${c.sp500_dd_pct}%</span>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+
+      document.getElementById("riskPositions").innerHTML = data.positions.map(p => {
+        const pillCls = p.factor.includes("Асимметрич") ? "warn" : (p.factor.includes("Защит") || p.factor.includes("Ядро") ? "safe" : "");
+        return `
+          <div class="risk-card">
+            <div class="risk-top">
+              <div><strong>${esc(p.ticker)}</strong> <span style="font-size:12px;color:var(--muted)">${esc(p.name)}</span></div>
+              <span class="factor-pill ${pillCls}">${esc(p.factor)}</span>
+            </div>
+            <div class="risk-metrics">
+              <div><div class="rm-lbl">Вес</div><div class="rm-val">${p.weight_pct}%</div></div>
+              <div><div class="rm-lbl">Вклад в риск</div><div class="rm-val ${p.risk_contrib_pct > p.weight_pct * 1.3 ? "c-amber" : "c-cyan"}">${p.risk_contrib_pct}%</div></div>
+              <div><div class="rm-lbl">Бета</div><div class="rm-val">${p.beta.toFixed(2)}</div></div>
+            </div>
+            <div class="risk-profile">${esc(p.profile)}</div>
+          </div>`;
+      }).join("");
+
+      const secEntries = Object.entries(data.sectors).sort((a, b) => b[1] - a[1]);
+      document.getElementById("sectorsBox").innerHTML = secEntries.map(([name, pct]) => `
+        <div class="stat-row">
+          <span class="stat-k">${esc(name)}</span>
+          <span class="stat-v">${pct}%</span>
+        </div>
+      `).join("");
+
+      const resEl = document.getElementById("results");
+      resEl.style.display = "block";
+      resEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    analyzeBtn.addEventListener("click", async () => {
+      errorBox.style.display = "none";
+      const valid = portfolio.filter(p => p.weight > 0);
+      if (!valid.length) return showError("Добавьте хотя бы одну бумагу с весом больше 0%.");
+      analyzeBtn.disabled = true;
+      analyzeBtn.textContent = "Загружаем котировки и считаем риски...";
+      try {
+        const resp = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ positions: valid.map(p => ({ ticker: p.ticker, weight: p.weight })) })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || "Ошибка расчёта");
+        renderResults(data);
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = "Запустить анализ портфеля";
+      }
+    });
+
+    renderPortfolio();
+  </script>
+</body>
+</html>
