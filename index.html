@@ -76,10 +76,36 @@
       padding: 6px 10px; font-size: 13px; cursor: pointer; flex-shrink: 0;
     }
 
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 18px 2px 9px; gap: 8px;
+    }
     .section-label {
       font-size: 11.5px; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.7px; color: var(--muted); margin: 18px 2px 9px;
+      letter-spacing: 0.7px; color: var(--muted);
     }
+    .guide-pill {
+      background: rgba(56, 189, 248, 0.13);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: var(--cyan);
+      font-size: 11.5px; font-weight: 700;
+      padding: 4px 10px; border-radius: 99px;
+      cursor: pointer; white-space: nowrap;
+    }
+    .help-dot {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 17px; height: 17px; border-radius: 50%;
+      background: rgba(148, 163, 184, 0.18);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: var(--muted); font-size: 11px; font-weight: 800;
+      cursor: pointer; margin-left: 5px; vertical-align: middle;
+    }
+    .help-dot.on-dark {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.3);
+      color: #e2e8f0;
+    }
+
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -184,9 +210,9 @@
     .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
     .kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
     .kpi-card.hl { border-color: var(--border-strong); }
-    .kpi-title { font-size: 13px; font-weight: 600; }
-    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
-    .kpi-val { font-size: 25px; font-weight: 800; margin-top: 8px; }
+    .kpi-title { font-size: 12.5px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .kpi-val { font-size: 24px; font-weight: 800; margin-top: 8px; }
     .kpi-foot { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
     .c-green { color: var(--green); }
     .c-cyan { color: var(--cyan); }
@@ -195,11 +221,11 @@
 
     .stat-row {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13.5px;
+      padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px; gap: 8px;
     }
     .stat-row:last-child { border-bottom: none; padding-bottom: 2px; }
     .stat-k { color: var(--muted); }
-    .stat-v { font-weight: 700; text-align: right; }
+    .stat-v { font-weight: 700; text-align: right; white-space: nowrap; }
 
     .insight-block {
       padding: 11px 13px; border-radius: 12px; background: var(--input);
@@ -241,12 +267,52 @@
     .rm-val { font-size: 14px; font-weight: 700; margin-top: 1px; }
     .risk-profile { font-size: 12px; color: var(--muted); }
 
+    .sec-bar-row { margin-bottom: 9px; }
+    .sec-bar-row:last-child { margin-bottom: 0; }
+    .sec-bar-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
+    .sec-bar-track { height: 7px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+    .sec-bar-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--teal)); border-radius: 99px; }
+
     .verdict-card {
       background: linear-gradient(145deg, #102432, #0d3a49);
       color: #f0f9ff; border: 1px solid rgba(56, 189, 248, 0.35);
       border-radius: 16px; padding: 15px; font-size: 14px;
     }
     .footer-note { text-align: center; font-size: 11.5px; color: var(--muted); margin-top: 22px; }
+
+    /* Всплывающее окно справочника (Bottom Sheet) */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68);
+      display: none; align-items: flex-end; justify-content: center;
+      z-index: 100; padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 460px; max-height: 84vh;
+      background: var(--card); border: 1px solid var(--border-strong);
+      border-radius: 20px; display: flex; flex-direction: column;
+      overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    .modal-header {
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .modal-title { font-size: 15.5px; font-weight: 800; }
+    .modal-close {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); width: 30px; height: 30px; border-radius: 50%;
+      font-size: 18px; cursor: pointer;
+    }
+    .modal-body { padding: 14px 16px 20px; overflow-y: auto; }
+    .guide-card {
+      background: var(--input); border: 1px solid var(--border);
+      border-radius: 13px; padding: 12px 13px; margin-bottom: 10px;
+    }
+    .guide-card:last-child { margin-bottom: 0; }
+    .guide-card.focused { border-color: var(--cyan); background: rgba(56, 189, 248, 0.08); }
+    .g-title { font-size: 14px; font-weight: 800; color: var(--cyan); margin-bottom: 5px; }
+    .g-text { font-size: 13px; color: var(--text); margin-bottom: 7px; }
+    .g-ex { font-size: 12px; color: var(--muted); padding-top: 6px; border-top: 1px dashed var(--border); }
   </style>
 </head>
 <body>
@@ -270,7 +336,11 @@
       <button id="themeBtn" class="theme-btn" title="Сменить тему">☀️</button>
     </div>
 
-    <div class="section-label">Состав портфеля (акции и ETF)</div>
+    <div class="section-head">
+      <div class="section-label">Состав портфеля</div>
+      <button class="guide-pill" onclick="openGuide()">? Как читать отчёт</button>
+    </div>
+
     <div class="card">
       <div class="search-wrap">
         <div class="search-row">
@@ -292,9 +362,14 @@
     </div>
 
     <div id="results">
-      <div class="section-label">Общий профиль риска</div>
+      <div class="section-head">
+        <div class="section-label">Общий профиль риска</div>
+      </div>
       <div class="summary-hero">
-        <div class="sh-label">Бета портфеля относительно S&P 500</div>
+        <div class="sh-label">
+          Бета портфеля к S&P 500
+          <button class="help-dot on-dark" onclick="openGuide('beta')">?</button>
+        </div>
         <div class="sh-main">
           <div id="kpiBeta" class="sh-beta">—</div>
           <div id="kpiBetaTag" class="sh-pill">—</div>
@@ -307,52 +382,94 @@
 
       <div class="kpi-grid">
         <div class="kpi-card hl">
-          <div class="kpi-title">Expected Shortfall</div>
+          <div class="kpi-title">
+            <span>Expected Shortfall</span>
+            <button class="help-dot" onclick="openGuide('es')">?</button>
+          </div>
           <div class="kpi-sub">Худшие 5% месяцев</div>
           <div id="kpiES" class="kpi-val c-red">—</div>
           <div class="kpi-foot">средний убыток в стрессе</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-title">Sharpe Ratio</div>
-          <div class="kpi-sub">Риск / доходность</div>
+          <div class="kpi-title">
+            <span>Sharpe Ratio</span>
+            <button class="help-dot" onclick="openGuide('sharpe')">?</button>
+          </div>
+          <div class="kpi-sub">Доходность на единицу риска</div>
           <div id="kpiSharpe" class="kpi-val c-cyan">—</div>
           <div id="kpiSharpeBench" class="kpi-foot">S&P 500: —</div>
         </div>
       </div>
 
       <div class="card">
-        <div class="stat-row"><span class="stat-k">Доходность (5л CAGR vs S&P)</span><span id="stCagr" class="stat-v">—</span></div>
-        <div class="stat-row"><span class="stat-k">Sortino Ratio (риск падений)</span><span id="stSortino" class="stat-v">—</span></div>
-        <div class="stat-row"><span class="stat-k">Годовая волатильность</span><span id="stVol" class="stat-v">—</span></div>
-        <div class="stat-row"><span class="stat-k">Реальная доля Tech (с ETF)</span><span id="stTech" class="stat-v c-cyan">—</span></div>
+        <div class="stat-row">
+          <span class="stat-k">5л CAGR vs S&P 500 <button class="help-dot" onclick="openGuide('cagr')">?</button></span>
+          <span id="stCagr" class="stat-v">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-k">Макс. просадка (5л) <button class="help-dot" onclick="openGuide('mdd')">?</button></span>
+          <span id="stMdd" class="stat-v c-red">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-k">Рост / Падение (Capture) <button class="help-dot" onclick="openGuide('capture')">?</button></span>
+          <span id="stCapture" class="stat-v">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-k">Sortino Ratio <button class="help-dot" onclick="openGuide('sortino')">?</button></span>
+          <span id="stSortino" class="stat-v">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-k">Годовая волатильность</span>
+          <span id="stVol" class="stat-v">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-k">Корреляция с S&P 500 <button class="help-dot" onclick="openGuide('corr')">?</button></span>
+          <span id="stCorr" class="stat-v">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-k">Сквозная доля Tech <button class="help-dot" onclick="openGuide('sectors')">?</button></span>
+          <span id="stTech" class="stat-v c-cyan">—</span>
+        </div>
       </div>
 
-      <div class="section-label">Разбор простыми словами</div>
+      <div class="section-head">
+        <div class="section-label">Разбор простыми словами</div>
+      </div>
       <div class="card">
         <div class="insight-block">
           <div class="insight-title">Реакция на движение рынка</div>
           <div id="txtBeta">—</div>
         </div>
         <div class="insight-block" style="border-left-color: var(--amber);">
-          <div class="insight-title" style="color: var(--amber);">Концентрация и Топ-5</div>
+          <div class="insight-title" style="color: var(--amber);">Концентрация и риск отдельных акций</div>
           <div id="txtConc">—</div>
         </div>
         <div class="insight-block" style="border-left-color: var(--teal);">
-          <div class="insight-title" style="color: var(--teal);">Ширина рынка и сектора</div>
+          <div class="insight-title" style="color: var(--teal);">Сквозной вес технологий</div>
           <div id="txtTech">—</div>
         </div>
       </div>
 
-      <div class="section-label">Стресс-тест: если повторятся кризисы</div>
+      <div class="section-head">
+        <div class="section-label">Стресс-тест по кризисам</div>
+      </div>
       <div class="card" id="crisesList"></div>
 
-      <div class="section-label">Позиции по вкладу в риск</div>
+      <div class="section-head">
+        <div class="section-label">Вклад позиций в риск</div>
+        <button class="help-dot" onclick="openGuide('risk_contrib')">?</button>
+      </div>
       <div class="card" id="riskPositions"></div>
 
-      <div class="section-label">Структура по секторам</div>
+      <div class="section-head">
+        <div class="section-label">Сквозные сектора (с учётом ETF)</div>
+        <button class="help-dot" onclick="openGuide('sectors')">?</button>
+      </div>
       <div class="card" id="sectorsBox"></div>
 
-      <div class="section-label">Итоговый вывод (Risk-Adjusted)</div>
+      <div class="section-head">
+        <div class="section-label">Итоговый вывод (Risk-Adjusted)</div>
+      </div>
       <div id="verdictBox" class="verdict-card">—</div>
     </div>
 
@@ -362,7 +479,104 @@
     </div>
   </div>
 
+  <!-- Модальное окно справочника -->
+  <div id="guideModal" class="modal-backdrop" onclick="if(event.target===this) closeGuide()">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">Справочник: как читать отчёт</div>
+        <button class="modal-close" onclick="closeGuide()">×</button>
+      </div>
+      <div id="guideBody" class="modal-body"></div>
+    </div>
+  </div>
+
   <script>
+    const GUIDE_ITEMS = [
+      {
+        id: "beta",
+        title: "Бета (Beta) — «нервозность» к рынку",
+        text: "Показывает, насколько сильно ваш портфель реагирует на движения американского рынка (S&P 500). У самого S&P 500 бета всегда равна 1.0.",
+        ex: "Пример: Бета 1.30 значит, что если рынок упал на 10%, ваш портфель в среднем просядет на ~13%. Бета 0.75 — просадка будет мягче (~7.5%)."
+      },
+      {
+        id: "cagr",
+        title: "CAGR и Альфа (Alpha)",
+        text: "CAGR — это реальная среднегодовая доходность за 5 лет с учётом сложного процента. Альфа показывает, сколько доходности вы заработали СВЕРХ того, что просто объясняется взятым риском (бетой).",
+        ex: "Ориентир: Альфа со знаком «+» значит, что выбор бумаг реально обыгрывал рынок. Отрицательная альфа — вы рисковали больше, но заработали меньше индекса."
+      },
+      {
+        id: "es",
+        title: "Expected Shortfall (95%) — «плохой месяц»",
+        text: "Средний убыток в самые худшие 5% месяцев за последние 5 лет. Эта метрика честнее обычной волатильности: она показывает, какой удар по нервам можно получить в реальный кризисный месяц.",
+        ex: "Пример: значение -11.5% означает, что в редкие стрессовые месяцы портфель в среднем терял около 11.5% за 30 дней."
+      },
+      {
+        id: "sharpe",
+        title: "Sharpe Ratio — КПД портфеля",
+        text: "Измеряет, сколько доходности (сверх безрисковых 4% по гособлигациям США) вы получаете за каждую единицу взятого риска.",
+        ex: "Ориентир: ниже 0.5 — слабая отдача на риск; 0.7–1.0 — хороший уровень; выше 1.0 — отличный результат. Всегда сравнивайте со значением S&P 500 рядом."
+      },
+      {
+        id: "sortino",
+        title: "Sortino Ratio — штраф только за падения",
+        text: "Улучшенная версия Sharpe. Обычный Sharpe «наказывает» портфель даже за резкий рост вверх, а Sortino считает риском только падения вниз.",
+        ex: "Ориентир: чем выше Sortino (желательно выше 1.0–1.5), тем реже и мягче портфель уходит в глубокие минусы."
+      },
+      {
+        id: "mdd",
+        title: "Макс. просадка (Max Drawdown)",
+        text: "Самое глубокое падение от локального пика до дна за последние 5 лет. Показывает, какую максимальную «бумажную потерю» пришлось бы пересидеть инвестору.",
+        ex: "Пример: -28% значит, что на худшем отрезке каждые $10 000 временно превращались в $7 200 до восстановления."
+      },
+      {
+        id: "capture",
+        title: "Upside / Downside Capture",
+        text: "Две цифры: сколько процентов от роста S&P 500 портфель забирал в растущие месяцы (Upside) и сколько процентов от падений ловил в минусовые (Downside).",
+        ex: "Идеал: Upside выше 100%, а Downside ниже 100% (растёте быстрее рынка, падаете медленнее). Если 130% / 135% — вы просто усилили колебания в обе стороны."
+      },
+      {
+        id: "corr",
+        title: "Корреляция с S&P 500",
+        text: "Насколько синхронно портфель двигается с рынком США (от -1.0 до +1.0).",
+        ex: "Ориентир: 0.90–0.98 — портфель почти полностью повторяет ритм рынка США. Ниже 0.75 — в портфеле есть реальные защитные или альтернативные активы (золото, облигации, другие рынки)."
+      },
+      {
+        id: "risk_contrib",
+        title: "Вклад в риск (Risk Contribution)",
+        text: "Главная ловушка новичков: доля в деньгах и доля в риске — разные вещи. Одна волатильная акция на 15% капитала легко может создавать 40% всех колебаний портфеля.",
+        ex: "Ориентир: если «Вклад в риск» сильно выше «Веса», именно эта бумага будет диктовать ваше настроение на рынке."
+      },
+      {
+        id: "sectors",
+        title: "Сквозные сектора (Look-Through)",
+        text: "Мы «заглядываем внутрь» популярных ETF. Например, в фонде VOO (S&P 500) уже заложено ~32% технологических компаний.",
+        ex: "Пример: 50% в VOO + 20% в NVDA дают не 20%, а 36% реальной зависимости от техсектора (16% внутри VOO + 20% напрямую)."
+      }
+    ];
+
+    function openGuide(focusId) {
+      const body = document.getElementById("guideBody");
+      body.innerHTML = GUIDE_ITEMS.map(item => `
+        <div id="g-${item.id}" class="guide-card ${focusId === item.id ? "focused" : ""}">
+          <div class="g-title">${esc(item.title)}</div>
+          <div class="g-text">${esc(item.text)}</div>
+          <div class="g-ex">${esc(item.ex)}</div>
+        </div>
+      `).join("");
+      const modal = document.getElementById("guideModal");
+      modal.classList.add("open");
+      if (focusId) {
+        const el = document.getElementById("g-" + focusId);
+        if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+      } else {
+        body.scrollTop = 0;
+      }
+    }
+
+    function closeGuide() {
+      document.getElementById("guideModal").classList.remove("open");
+    }
+
     const tgInitData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || "";
 
     async function checkAccess() {
@@ -513,7 +727,7 @@
       document.getElementById("kpiBeta").textContent = m.beta.toFixed(2);
       const tag = document.getElementById("kpiBetaTag");
       if (m.beta > 1.15) { tag.textContent = "Агрессивнее рынка"; tag.className = "sh-pill"; }
-      else if (m.beta < 0.85) { tag.textContent = "Защитный профиль"; tag.className = "sh-pill good"; }
+      else if (m.beta < 0.85) { tag.textContent = "Спокойнее рынка"; tag.className = "sh-pill good"; }
       else { tag.textContent = "На уровне рынка"; tag.className = "sh-pill mid"; }
 
       document.getElementById("shCagr").textContent = `5л CAGR: ${m.cagr_pct > 0 ? "+" : ""}${m.cagr_pct}%`;
@@ -524,9 +738,12 @@
       document.getElementById("kpiSharpeBench").textContent = `S&P 500: ${m.bench_sharpe.toFixed(2)}`;
 
       document.getElementById("stCagr").textContent = `${m.cagr_pct}% vs ${m.bench_cagr_pct}%`;
+      document.getElementById("stMdd").textContent = `${m.max_drawdown_pct}% (S&P: ${m.bench_max_drawdown_pct}%)`;
+      document.getElementById("stCapture").textContent = `${m.upside_capture_pct}% / ${m.downside_capture_pct}%`;
       document.getElementById("stSortino").textContent = m.sortino.toFixed(2);
       document.getElementById("stVol").textContent = `${m.volatility_pct}% / год`;
-      document.getElementById("stTech").textContent = `~${m.effective_tech_pct}%`;
+      document.getElementById("stCorr").textContent = m.correlation.toFixed(2);
+      document.getElementById("stTech").textContent = `${m.effective_tech_pct}%`;
 
       document.getElementById("txtBeta").textContent = ex.beta;
       document.getElementById("txtConc").textContent = ex.concentration;
@@ -559,7 +776,9 @@
       }).join("");
 
       document.getElementById("riskPositions").innerHTML = data.positions.map(p => {
-        const pillCls = p.factor.includes("Асимметрич") ? "warn" : (p.factor.includes("Защит") || p.factor.includes("Ядро") ? "safe" : "");
+        const pillCls = (p.factor.includes("Волатильн") || p.factor.includes("Точечн"))
+          ? "warn"
+          : ((p.factor.includes("Стабилизатор") || p.factor.includes("ядро")) ? "safe" : "");
         return `
           <div class="risk-card">
             <div class="risk-top">
@@ -575,11 +794,16 @@
           </div>`;
       }).join("");
 
-      const secEntries = Object.entries(data.sectors).sort((a, b) => b[1] - a[1]);
+      const secEntries = Object.entries(data.sectors);
       document.getElementById("sectorsBox").innerHTML = secEntries.map(([name, pct]) => `
-        <div class="stat-row">
-          <span class="stat-k">${esc(name)}</span>
-          <span class="stat-v">${pct}%</span>
+        <div class="sec-bar-row">
+          <div class="sec-bar-head">
+            <span class="stat-k">${esc(name)}</span>
+            <span class="stat-v">${pct}%</span>
+          </div>
+          <div class="sec-bar-track">
+            <div class="sec-bar-fill" style="width:${Math.min(100, pct)}%"></div>
+          </div>
         </div>
       `).join("");
 

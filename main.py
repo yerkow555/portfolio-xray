@@ -1,12 +1,14 @@
+from collections import defaultdict
 import hashlib
 import hmac
 import json
 import os
 from pathlib import Path
+import time
 from urllib.parse import parse_qsl
 
 import requests
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -14,6 +16,13 @@ from analytics import analyze_portfolio
 
 app = FastAPI(title="Portfolio Risk X-Ray")
 BASE_DIR = Path(__file__).resolve().parent
+
+MAX_POSITIONS = 30
+RATE_LIMIT_MAX_REQ = 12
+RATE_LIMIT_WINDOW_SEC = 60
+INIT_DATA_MAX_AGE_SEC = 7200  # подпись Telegram действительна 2 часа
+
+_rate_buckets: dict[str, list[float]] = defaultdict(list)
 
 POPULAR_TICKERS = [
     {"symbol": "VOO", "name": "Vanguard S&P 500 ETF", "exchange": "NYSE Arca"},
@@ -45,14 +54,25 @@ POPULAR_TICKERS = [
 ]
 
 
+def check_rate_limit(key: str) -> None:
+    now = time.time()
+    recent = [ts for ts in _rate_buckets[key] if now - ts < RATE_LIMIT_WINDOW_SEC]
+    if len(recent) >= RATE_LIMIT_MAX_REQ:
+        raise HTTPException(
+            status_code=429,
+            detail="Слишком много запросов. Подождите минуту перед следующим расчётом.",
+        )
+    recent.append(now)
+    _rate_buckets[key] = recent
+
+
 def verify_telegram_access(init_data: str) -> dict:
-    """Проверяет подпись Telegram и членство пользователя в закрытом чате."""
+    """Проверяет подпись Telegram, срок её годности и членство в закрытом чате."""
     bot_token = os.getenv("BOT_TOKEN", "").strip()
     chat_id = os.getenv("CHAT_ID", "").strip()
 
-    # Если секреты не заданы (например, локальный запуск), доступ открыт
     if not bot_token or not chat_id:
-        return {"allowed": True, "mode": "open"}
+        return {"allowed": True, "mode": "open", "user_id": "local"}
 
     if not init_data:
         raise HTTPException(
@@ -65,7 +85,17 @@ def verify_telegram_access(init_data: str) -> dict:
     if not received_hash:
         raise HTTPException(status_code=403, detail="Некорректные данные авторизации Telegram.")
 
-    # Проверка криптографической подписи Telegram
+    # Проверка срока годности сессии (защита от пересылки initData)
+    try:
+        auth_date = int(parsed.get("auth_date", "0"))
+    except ValueError:
+        auth_date = 0
+    if auth_date <= 0 or (time.time() - auth_date) > INIT_DATA_MAX_AGE_SEC:
+        raise HTTPException(
+            status_code=403,
+            detail="Сессия устарела. Закройте и заново откройте мини-приложение в Telegram.",
+        )
+
     data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(parsed.items()))
     secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
     calc_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
@@ -82,7 +112,6 @@ def verify_telegram_access(init_data: str) -> dict:
     if not user_id:
         raise HTTPException(status_code=403, detail="Не удалось определить пользователя Telegram.")
 
-    # Спрашиваем у Telegram, состоит ли пользователь в закрытом чате
     try:
         resp = requests.get(
             f"https://api.telegram.org/bot{bot_token}/getChatMember",
@@ -94,19 +123,13 @@ def verify_telegram_access(init_data: str) -> dict:
         raise HTTPException(status_code=503, detail="Не удалось связаться с Telegram для проверки подписки.")
 
     if not data.get("ok"):
-        raise HTTPException(
-            status_code=403,
-            detail="Доступ только для участников закрытого чата.",
-        )
+        raise HTTPException(status_code=403, detail="Доступ только для участников закрытого чата.")
 
     status = data.get("result", {}).get("status", "")
     if status not in ("creator", "administrator", "member"):
-        raise HTTPException(
-            status_code=403,
-            detail="У вас нет активной подписки на закрытый чат сообщества.",
-        )
+        raise HTTPException(status_code=403, detail="У вас нет активной подписки на закрытый чат сообщества.")
 
-    return {"allowed": True, "user_id": user_id}
+    return {"allowed": True, "user_id": str(user_id)}
 
 
 class PositionItem(BaseModel):
@@ -130,7 +153,7 @@ def check_auth(x_telegram_init_data: str = Header(default="")):
 
 @app.get("/api/search")
 def search_tickers(
-    q: str = Query("", min_length=1),
+    q: str = Query("", min_length=1, max_length=30),
     x_telegram_init_data: str = Header(default=""),
 ):
     verify_telegram_access(x_telegram_init_data)
@@ -171,11 +194,18 @@ def search_tickers(
 @app.post("/api/analyze")
 def run_analysis(
     req: AnalyzeRequest,
+    request: Request,
     x_telegram_init_data: str = Header(default=""),
 ):
-    verify_telegram_access(x_telegram_init_data)
+    auth = verify_telegram_access(x_telegram_init_data)
+    rate_key = auth.get("user_id") or (request.client.host if request.client else "anon")
+    check_rate_limit(rate_key)
+
     if not req.positions:
         raise HTTPException(status_code=400, detail="Добавьте хотя бы одну бумагу в портфель.")
+    if len(req.positions) > MAX_POSITIONS:
+        raise HTTPException(status_code=400, detail=f"Максимум {MAX_POSITIONS} позиций в одном расчёте.")
+
     try:
         data = [p.model_dump() for p in req.positions]
         return analyze_portfolio(data)
