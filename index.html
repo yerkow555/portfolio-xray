@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Рентген портфеля — От тенге к миллионам</title>
+  <title>Анализ портфеля — От тенге к миллионам</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -48,27 +48,35 @@
     .container { max-width: 460px; margin: 0 auto; }
 
     .hero-banner {
-      background: linear-gradient(120deg, #0b3944 0%, #116f7e 65%, #168f9e 100%);
-      border-radius: 18px;
+      background: linear-gradient(105deg, #092c36 0%, #0d505e 58%, #127c8d 100%);
+      border-radius: 20px;
       padding: 15px 16px;
       margin-bottom: 14px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       color: #fff;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
     }
-    .hero-left { display: flex; align-items: center; gap: 12px; }
-    .hero-badge {
-      width: 44px; height: 44px; border-radius: 50%;
-      background: rgba(7, 9, 11, 0.42);
-      border: 2px solid rgba(253, 224, 71, 0.75);
+    .hero-left { display: flex; align-items: center; gap: 13px; }
+    .hero-logo-wrap {
+      width: 54px; height: 54px; border-radius: 50%;
+      border: 2.5px solid #e7bc55;
+      overflow: hidden; flex-shrink: 0;
+      background: #0a2e38;
       display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 17px; color: var(--gold); flex-shrink: 0;
     }
-    .hero-title { font-size: 17px; font-weight: 700; line-height: 1.2; }
-    .hero-sub { font-size: 12px; color: var(--gold); margin-top: 3px; font-weight: 500; }
+    .hero-logo-wrap img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transform: scale(1.07);
+      display: block;
+    }
+    .hero-title { font-size: 19px; font-weight: 800; line-height: 1.15; letter-spacing: -0.2px; }
+    .hero-sub { font-size: 12.5px; color: rgba(255, 255, 255, 0.88); margin-top: 4px; font-weight: 500; }
+    .hero-sub span { color: #f5c04a; font-weight: 700; }
     .theme-btn {
       background: rgba(255, 255, 255, 0.14);
       border: 1px solid rgba(255, 255, 255, 0.2);
@@ -327,10 +335,12 @@
   <div class="container">
     <div class="hero-banner">
       <div class="hero-left">
-        <div class="hero-badge">₸</div>
+        <div class="hero-logo-wrap">
+          <img src="/logo.jpg" alt="От тенге к миллионам" />
+        </div>
         <div>
-          <div class="hero-title">Рентген портфеля</div>
-          <div class="hero-sub">для канала «От тенге к миллионам»</div>
+          <div class="hero-title">Анализ портфеля</div>
+          <div class="hero-sub">для канала <span>«От тенге к миллионам»</span></div>
         </div>
       </div>
       <button id="themeBtn" class="theme-btn" title="Сменить тему">☀️</button>

@@ -146,6 +146,16 @@ def serve_home():
     return FileResponse(BASE_DIR / "index.html")
 
 
+@app.get("/logo.jpg")
+def serve_logo():
+    return FileResponse(BASE_DIR / "logo.jpg")
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
+
 @app.post("/api/auth")
 def check_auth(x_telegram_init_data: str = Header(default="")):
     return verify_telegram_access(x_telegram_init_data)
