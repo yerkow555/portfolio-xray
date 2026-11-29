@@ -9,13 +9,29 @@ from urllib.parse import parse_qsl
 
 import requests
 from fastapi import FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from analytics import analyze_portfolio
 
 app = FastAPI(title="Portfolio Risk X-Ray")
 BASE_DIR = Path(__file__).resolve().parent
+
+
+@app.middleware("http")
+async def verify_cloudflare_proxy(request: Request, call_next):
+    proxy_secret = os.getenv("PROXY_SECRET", "").strip()
+    if not proxy_secret or request.url.path == "/health":
+        return await call_next(request)
+
+    incoming = request.headers.get("X-Proxy-Secret", "")
+    if not hmac.compare_digest(incoming, proxy_secret):
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Прямой доступ к серверу запрещён."},
+        )
+    return await call_next(request)
+
 
 MAX_POSITIONS = 30
 RATE_LIMIT_MAX_REQ = 12
