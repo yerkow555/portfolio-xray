@@ -6,6 +6,7 @@ import warnings
 
 import numpy as np
 import pandas as pd
+import requests
 import yfinance as yf
 
 warnings.filterwarnings("ignore")
@@ -117,6 +118,105 @@ KNOWN_ETFS = {
     "ETHA": {"name": "iShares Ethereum Trust", "broad": False, "proxy": "QQQ", "sectors": {"Crypto": 1.0}},
 }
 
+# Встроенный словарь популярных акций: тикер -> (название, сектор EN, ориентир. капитализация в $ млрд)
+# Нужен, чтобы обходить лимиты Yahoo Finance (.info 401/429) на облачных IP Render.
+KNOWN_STOCKS = {
+    # Технологии и полупроводники
+    "AAPL": ("Apple Inc.", "Technology", 3400.0),
+    "MSFT": ("Microsoft Corp.", "Technology", 3100.0),
+    "NVDA": ("NVIDIA Corp.", "Technology", 3300.0),
+    "AVGO": ("Broadcom Inc.", "Technology", 950.0),
+    "TSM": ("TSMC (ADR)", "Technology", 950.0),
+    "ORCL": ("Oracle Corp.", "Technology", 450.0),
+    "ASML": ("ASML Holding", "Technology", 320.0),
+    "CRM": ("Salesforce Inc.", "Technology", 290.0),
+    "AMD": ("Advanced Micro Devices", "Technology", 220.0),
+    "CSCO": ("Cisco Systems", "Technology", 230.0),
+    "ADBE": ("Adobe Inc.", "Technology", 210.0),
+    "IBM": ("IBM Corp.", "Technology", 210.0),
+    "QCOM": ("Qualcomm Inc.", "Technology", 180.0),
+    "TXN": ("Texas Instruments", "Technology", 180.0),
+    "INTU": ("Intuit Inc.", "Technology", 175.0),
+    "PLTR": ("Palantir Technologies", "Technology", 160.0),
+    "ARM": ("Arm Holdings", "Technology", 150.0),
+    "AMAT": ("Applied Materials", "Technology", 145.0),
+    "MU": ("Micron Technology", "Technology", 115.0),
+    "INTC": ("Intel Corp.", "Technology", 100.0),
+    "MRVL": ("Marvell Technology", "Technology", 85.0),
+    "PANW": ("Palo Alto Networks", "Technology", 125.0),
+    "CRWD": ("CrowdStrike Holdings", "Technology", 90.0),
+    "UBER": ("Uber Technologies", "Technology", 155.0),
+    "SHOP": ("Shopify Inc.", "Technology", 130.0),
+    "LITE": ("Lumentum Holdings", "Technology", 7.0),
+    "FORM": ("FormFactor Inc.", "Technology", 3.5),
+    "SIMO": ("Silicon Motion", "Technology", 2.0),
+    "AAOI": ("Applied Optoelectronics", "Technology", 1.5),
+    # Коммуникации и медиа
+    "GOOGL": ("Alphabet Inc. (Class A)", "Communication Services", 2200.0),
+    "GOOG": ("Alphabet Inc. (Class C)", "Communication Services", 2200.0),
+    "META": ("Meta Platforms", "Communication Services", 1500.0),
+    "NFLX": ("Netflix Inc.", "Communication Services", 380.0),
+    "DIS": ("Walt Disney Co.", "Communication Services", 200.0),
+    "TMUS": ("T-Mobile US", "Communication Services", 260.0),
+    "VZ": ("Verizon Communications", "Communication Services", 175.0),
+    "T": ("AT&T Inc.", "Communication Services", 160.0),
+    # Потребительский сектор (циклический)
+    "AMZN": ("Amazon.com Inc.", "Consumer Cyclical", 2200.0),
+    "TSLA": ("Tesla Inc.", "Consumer Cyclical", 1050.0),
+    "HD": ("Home Depot Inc.", "Consumer Cyclical", 390.0),
+    "MCD": ("McDonald's Corp.", "Consumer Cyclical", 215.0),
+    "NKE": ("Nike Inc.", "Consumer Cyclical", 115.0),
+    "SBUX": ("Starbucks Corp.", "Consumer Cyclical", 110.0),
+    "BABA": ("Alibaba Group (ADR)", "Consumer Cyclical", 220.0),
+    "BKNG": ("Booking Holdings", "Consumer Cyclical", 165.0),
+    # Потребительский сектор (защитный)
+    "WMT": ("Walmart Inc.", "Consumer Defensive", 700.0),
+    "COST": ("Costco Wholesale", "Consumer Defensive", 420.0),
+    "PG": ("Procter & Gamble", "Consumer Defensive", 395.0),
+    "KO": ("Coca-Cola Co.", "Consumer Defensive", 275.0),
+    "PEP": ("PepsiCo Inc.", "Consumer Defensive", 220.0),
+    "PM": ("Philip Morris Intl.", "Consumer Defensive", 195.0),
+    "MO": ("Altria Group", "Consumer Defensive", 95.0),
+    # Финансы
+    "BRK-B": ("Berkshire Hathaway", "Financial Services", 1000.0),
+    "JPM": ("JPMorgan Chase", "Financial Services", 680.0),
+    "V": ("Visa Inc.", "Financial Services", 610.0),
+    "MA": ("Mastercard Inc.", "Financial Services", 480.0),
+    "BAC": ("Bank of America", "Financial Services", 340.0),
+    "WFC": ("Wells Fargo & Co.", "Financial Services", 230.0),
+    "GS": ("Goldman Sachs", "Financial Services", 180.0),
+    "MS": ("Morgan Stanley", "Financial Services", 200.0),
+    "BLK": ("BlackRock Inc.", "Financial Services", 155.0),
+    "PYPL": ("PayPal Holdings", "Financial Services", 85.0),
+    "COIN": ("Coinbase Global", "Financial Services", 65.0),
+    # Здравоохранение
+    "LLY": ("Eli Lilly and Co.", "Healthcare", 750.0),
+    "UNH": ("UnitedHealth Group", "Healthcare", 540.0),
+    "JNJ": ("Johnson & Johnson", "Healthcare", 380.0),
+    "ABBV": ("AbbVie Inc.", "Healthcare", 320.0),
+    "MRK": ("Merck & Co.", "Healthcare", 260.0),
+    "TMO": ("Thermo Fisher Scientific", "Healthcare", 210.0),
+    "PFE": ("Pfizer Inc.", "Healthcare", 150.0),
+    "NVO": ("Novo Nordisk (ADR)", "Healthcare", 430.0),
+    # Энергетика, промышленность, сырьё, недвижимость
+    "XOM": ("Exxon Mobil Corp.", "Energy", 510.0),
+    "CVX": ("Chevron Corp.", "Energy", 285.0),
+    "COP": ("ConocoPhillips", "Energy", 130.0),
+    "GE": ("GE Aerospace", "Industrials", 195.0),
+    "CAT": ("Caterpillar Inc.", "Industrials", 185.0),
+    "RTX": ("RTX Corp.", "Industrials", 160.0),
+    "LMT": ("Lockheed Martin", "Industrials", 125.0),
+    "BA": ("Boeing Co.", "Industrials", 115.0),
+    "LIN": ("Linde plc", "Basic Materials", 215.0),
+    "NEE": ("NextEra Energy", "Utilities", 155.0),
+    "O": ("Realty Income Corp.", "Real Estate", 50.0),
+    # Казахстанские компании (ADR / GDR)
+    "KSPI": ("Kaspi.kz JSC (ADR)", "Financial Services", 20.0),
+    "HSBK.IL": ("Halyk Bank (GDR)", "Financial Services", 5.5),
+    "KAP.IL": ("Kazatomprom (GDR)", "Energy", 10.5),
+    "AIRA.IL": ("Air Astana (GDR)", "Industrials", 0.7),
+}
+
 CRISES = [
     {"id": "dotcom", "name": "Пузырь доткомов (2000–2002)", "start": "2000-03-01", "end": "2002-10-15"},
     {"id": "gfc", "name": "Мировой фин. кризис (2008–2009)", "start": "2007-10-01", "end": "2009-03-15"},
@@ -158,6 +258,29 @@ def _today_str() -> str:
 
 
 init_cache_db()
+
+
+def _fetch_search_meta_fallback(ticker: str) -> dict:
+    """Резервный запрос метаданных через поиск Yahoo (работает без crumb)."""
+    try:
+        resp = requests.get(
+            "https://query2.finance.yahoo.com/v1/finance/search",
+            params={"q": ticker, "quotesCount": 5, "newsCount": 0},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=4,
+        )
+        if not resp.ok:
+            return {}
+        for q in resp.json().get("quotes", []):
+            if str(q.get("symbol", "")).upper() == ticker:
+                return {
+                    "shortName": q.get("shortname") or q.get("longname") or ticker,
+                    "quoteType": q.get("quoteType") or "EQUITY",
+                    "sector": q.get("sector") or q.get("sectorDisp") or "",
+                }
+    except Exception:
+        pass
+    return {}
 
 
 def download_close_prices(tickers: list[str], start: str = "1999-12-01") -> pd.DataFrame:
@@ -240,8 +363,10 @@ def download_close_prices(tickers: list[str], start: str = "1999-12-01") -> pd.D
 
 
 def get_asset_meta(ticker: str) -> dict:
-    """Определяет тип бумаги, капитализацию и сквозные сектора (кэш на 7 дней)."""
+    """Определяет тип бумаги, капитализацию и сквозные сектора (с приоритетом встроенных словарей)."""
     t = ticker.upper()
+
+    # 1. Встроенные ETF
     if t in KNOWN_ETFS:
         info = KNOWN_ETFS[t]
         sectors = info["sectors"]
@@ -258,6 +383,23 @@ def get_asset_meta(ticker: str) -> dict:
             "proxy": info["proxy"],
         }
 
+    # 2. Встроенные популярные акции (работает мгновенно и не боится 401 от Yahoo)
+    if t in KNOWN_STOCKS:
+        name, sector_en, mcap_b = KNOWN_STOCKS[t]
+        return {
+            "ticker": t,
+            "name": name,
+            "is_etf": False,
+            "broad": False,
+            "defensive": False,
+            "market_cap_b": mcap_b,
+            "sector_en": sector_en,
+            "sectors": {sector_en: 1.0},
+            "tech_weight": 1.0 if sector_en == "Technology" else 0.0,
+            "proxy": SECTOR_PROXIES.get(sector_en, "SPY"),
+        }
+
+    # 3. Кэш SQLite для остальных редких бумаг
     cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d")
     stale_meta = None
 
@@ -270,17 +412,30 @@ def get_asset_meta(ticker: str) -> dict:
     if row:
         upd, meta_json = row
         parsed_meta = json.loads(meta_json)
-        if upd >= cutoff and "sectors" in parsed_meta and "market_cap_b" in parsed_meta:
+        is_valid = (
+            "sectors" in parsed_meta
+            and "market_cap_b" in parsed_meta
+            and (parsed_meta.get("is_etf") or parsed_meta.get("sector_en") != "Other")
+        )
+        if is_valid and upd >= cutoff:
             return parsed_meta
-        if "sectors" in parsed_meta and "market_cap_b" in parsed_meta:
+        if is_valid:
             stale_meta = parsed_meta
 
+    # 4. Запрос в Yahoo Finance (.info + резервный поиск без crumb)
+    info = {}
     try:
         info = yf.Ticker(t).info or {}
     except Exception:
-        if stale_meta:
-            return stale_meta
         info = {}
+
+    if not info.get("sector") and info.get("quoteType") != "ETF":
+        fallback = _fetch_search_meta_fallback(t)
+        if fallback:
+            info = {**fallback, **{k: v for k, v in info.items() if v}}
+
+    if not info and stale_meta:
+        return stale_meta
 
     quote_type = info.get("quoteType", "EQUITY")
     is_etf = quote_type == "ETF"
@@ -313,17 +468,19 @@ def get_asset_meta(ticker: str) -> dict:
         "proxy": proxy,
     }
 
-    with _get_conn() as conn:
-        conn.execute(
-            """
-            INSERT INTO meta_cache (ticker, updated_at, meta_json)
-            VALUES (?, ?, ?)
-            ON CONFLICT(ticker) DO UPDATE SET
-                updated_at = excluded.updated_at,
-                meta_json = excluded.meta_json
-            """,
-            (t, _today_str(), json.dumps(meta, ensure_ascii=False)),
-        )
+    # Сохраняем в кэш только полноценные метаданные (не кэшируем пустой фолбэк при 401)
+    if is_etf or sector_en != "Other":
+        with _get_conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO meta_cache (ticker, updated_at, meta_json)
+                VALUES (?, ?, ?)
+                ON CONFLICT(ticker) DO UPDATE SET
+                    updated_at = excluded.updated_at,
+                    meta_json = excluded.meta_json
+                """,
+                (t, _today_str(), json.dumps(meta, ensure_ascii=False)),
+            )
 
     return meta
 
@@ -511,9 +668,10 @@ def analyze_portfolio(positions: list[dict], risk_free_rate: float = 0.04) -> di
     top_risk_pos = positions_table[0]
 
     if top_single_w >= 25:
+        top_single_risk = next(p["risk_contrib_pct"] for p in positions_table if p["ticker"] == top_single_ticker)
         conc_text = (
             f"На отдельные акции приходится {single_stock_total:.0f}% портфеля, а крупнейшая ставка — "
-            f"{top_single_ticker} ({top_single_w:.1f}% веса, но {next(p['risk_contrib_pct'] for p in positions_table if p['ticker']==top_single_ticker):.1f}% общего риска). "
+            f"{top_single_ticker} ({top_single_w:.1f}% веса, но {top_single_risk:.1f}% общего риска). "
             f"Такая доля в одной компании создаёт заметный корпоративный риск: слабый отчёт одного эмитента сильно ударит по результату."
         )
     elif broad_etf_weight >= 50:
