@@ -86,7 +86,7 @@
 
     .section-head {
       display: flex; align-items: center; justify-content: space-between;
-      margin: 18px 2px 9px; gap: 8px;
+      margin: 16px 2px 9px; gap: 8px;
     }
     .section-label {
       font-size: 11.5px; font-weight: 700; text-transform: uppercase;
@@ -122,30 +122,25 @@
       margin-bottom: 12px;
     }
 
-    .summary-hero {
-      background: linear-gradient(145deg, #102432 0%, #0d3a49 100%);
-      color: #f8fafc;
-      border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 12px;
-      border: 1px solid rgba(56, 189, 248, 0.25);
+    /* Пресеты для новичков */
+    .presets-bar {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;
+      margin-bottom: 10px; scrollbar-width: none;
     }
-    .sh-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: #94a3b8; font-weight: 700; }
-    .sh-main { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0 10px; gap: 10px; }
-    .sh-beta { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; }
-    .sh-pill {
-      font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px;
-      background: rgba(239, 68, 68, 0.2); color: #fca5a5;
+    .presets-bar::-webkit-scrollbar { display: none; }
+    .preset-btn {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); font-size: 11.5px; font-weight: 600;
+      padding: 5px 10px; border-radius: 99px; cursor: pointer;
+      white-space: nowrap; flex-shrink: 0;
     }
-    .sh-pill.good { background: rgba(34, 197, 94, 0.2); color: #86efac; }
-    .sh-pill.mid { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
-    .sh-meta {
-      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
-      font-size: 12px; color: #cbd5e1;
-      padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1);
+    .preset-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .save-hint {
+      font-size: 11px; color: var(--muted); margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between;
     }
 
-    .search-wrap { position: relative; margin-bottom: 12px; }
+    .search-wrap { position: relative; margin-bottom: 10px; }
     .search-row { display: flex; gap: 8px; }
     .input {
       width: 100%; background: var(--input); border: 1px solid var(--border);
@@ -215,6 +210,93 @@
     }
 
     #results { display: none; }
+
+    /* Вкладки отчёта */
+    .tabs-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 4px; margin: 14px 0 12px;
+      position: sticky; top: 6px; z-index: 25;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+    }
+    .tab-btn {
+      background: transparent; border: none; color: var(--muted);
+      font-size: 12.5px; font-weight: 700; padding: 8px 6px;
+      border-radius: 10px; cursor: pointer; transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: linear-gradient(120deg, #0ea5e9, #14b8a6);
+      color: #03151a;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Сравнение Было / Стало */
+    .compare-actions {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 10px;
+    }
+    .btn-pin {
+      width: 100%; background: var(--surface-2); border: 1px dashed var(--border-strong);
+      color: var(--cyan); border-radius: 12px; padding: 9px 12px;
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .compare-card {
+      background: var(--card); border: 1px solid var(--border-strong);
+      border-radius: 16px; padding: 13px 14px; margin-bottom: 12px;
+    }
+    .cmp-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; gap: 8px;
+    }
+    .cmp-title { font-size: 12px; font-weight: 800; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.4px; }
+    .cmp-sub { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+    .cmp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .cmp-item {
+      background: var(--input); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 9px;
+    }
+    .cmp-k { font-size: 10.5px; color: var(--muted); }
+    .cmp-v { font-size: 13px; font-weight: 700; margin-top: 2px; }
+    .cmp-d { font-size: 11px; font-weight: 700; margin-top: 1px; }
+
+    /* График $10 000 */
+    .chart-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; margin-bottom: 12px;
+    }
+    .chart-legend {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 12px;
+    }
+    .leg-item { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+    .leg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .chart-svg-wrap { width: 100%; overflow: hidden; }
+    .chart-svg-wrap svg { width: 100%; height: auto; display: block; }
+
+    .summary-hero {
+      background: linear-gradient(145deg, #102432 0%, #0d3a49 100%);
+      color: #f8fafc;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .sh-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: #94a3b8; font-weight: 700; }
+    .sh-main { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0 10px; gap: 10px; }
+    .sh-beta { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; }
+    .sh-pill {
+      font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px;
+      background: rgba(239, 68, 68, 0.2); color: #fca5a5;
+    }
+    .sh-pill.good { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .sh-pill.mid { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .sh-meta {
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      font-size: 12px; color: #cbd5e1;
+      padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
     .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
     .kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
     .kpi-card.hl { border-color: var(--border-strong); }
@@ -286,9 +368,14 @@
       color: #f0f9ff; border: 1px solid rgba(56, 189, 248, 0.35);
       border-radius: 16px; padding: 15px; font-size: 14px;
     }
-    .footer-note { text-align: center; font-size: 11.5px; color: var(--muted); margin-top: 22px; }
 
-    /* Всплывающее окно справочника (Bottom Sheet) */
+    .disclaimer-box {
+      margin-top: 18px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 11px 13px; font-size: 11.5px;
+      color: var(--muted); line-height: 1.5; text-align: center;
+    }
+
+    /* Справочник (Bottom Sheet) */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68);
       display: none; align-items: flex-end; justify-content: center;
@@ -352,6 +439,17 @@
     </div>
 
     <div class="card">
+      <div class="save-hint">
+        <span>Готовые шаблоны:</span>
+        <span id="saveState">Сохранено ✓</span>
+      </div>
+      <div class="presets-bar">
+        <button class="preset-btn" onclick="applyPreset('index')">Индексное ядро</button>
+        <button class="preset-btn" onclick="applyPreset('growth')">Рост / ИИ</button>
+        <button class="preset-btn" onclick="applyPreset('balanced')">Баланс</button>
+        <button class="preset-btn" onclick="applyPreset('defensive')">Защитный</button>
+      </div>
+
       <div class="search-wrap">
         <div class="search-row">
           <input id="searchInput" class="input" type="text" placeholder="Поиск: VOO, VWRA.L, NVDA, KSPI..." autocomplete="off" />
@@ -372,120 +470,148 @@
     </div>
 
     <div id="results">
-      <div class="section-head">
-        <div class="section-label">Общий профиль риска</div>
+      <!-- Кнопка фиксации и карточка сравнения Было / Стало -->
+      <div class="compare-actions">
+        <button id="pinBtn" class="btn-pin" onclick="pinBaseline()">📌 Зафиксировать как «Было» (режим «Что если?»)</button>
       </div>
-      <div class="summary-hero">
-        <div class="sh-label">
-          Бета портфеля к S&P 500
-          <button class="help-dot on-dark" onclick="openGuide('beta')">?</button>
-        </div>
-        <div class="sh-main">
-          <div id="kpiBeta" class="sh-beta">—</div>
-          <div id="kpiBetaTag" class="sh-pill">—</div>
-        </div>
-        <div class="sh-meta">
-          <span id="shCagr">5л CAGR: —</span>
-          <span id="shAlpha">Альфа: —</span>
-        </div>
+      <div id="compareBox" class="compare-card" style="display:none;"></div>
+
+      <!-- Вкладки отчёта -->
+      <div class="tabs-bar">
+        <button class="tab-btn active" data-tab="summary" onclick="switchTab('summary')">Сводка</button>
+        <button class="tab-btn" data-tab="risks" onclick="switchTab('risks')">Риски</button>
+        <button class="tab-btn" data-tab="sectors" onclick="switchTab('sectors')">Сектора</button>
       </div>
 
-      <div class="kpi-grid">
-        <div class="kpi-card hl">
-          <div class="kpi-title">
-            <span>Expected Shortfall</span>
-            <button class="help-dot" onclick="openGuide('es')">?</button>
+      <!-- Вкладка 1: Сводка и график -->
+      <div id="tab-summary" class="tab-panel active">
+        <div class="summary-hero">
+          <div class="sh-label">
+            Бета портфеля к S&P 500
+            <button class="help-dot on-dark" onclick="openGuide('beta')">?</button>
           </div>
-          <div class="kpi-sub">Худшие 5% месяцев</div>
-          <div id="kpiES" class="kpi-val c-red">—</div>
-          <div class="kpi-foot">средний убыток в стрессе</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-title">
-            <span>Sharpe Ratio</span>
-            <button class="help-dot" onclick="openGuide('sharpe')">?</button>
+          <div class="sh-main">
+            <div id="kpiBeta" class="sh-beta">—</div>
+            <div id="kpiBetaTag" class="sh-pill">—</div>
           </div>
-          <div class="kpi-sub">Доходность на единицу риска</div>
-          <div id="kpiSharpe" class="kpi-val c-cyan">—</div>
-          <div id="kpiSharpeBench" class="kpi-foot">S&P 500: —</div>
+          <div class="sh-meta">
+            <span id="shCagr">5л CAGR: —</span>
+            <span id="shAlpha">Альфа: —</span>
+          </div>
         </div>
+
+        <!-- График Портфель vs S&P 500 -->
+        <div id="chartCard" class="chart-card" style="display:none;">
+          <div class="section-head" style="margin:0 0 8px;">
+            <div id="chartTitle" class="section-label">Рост $10 000: Портфель vs S&P 500</div>
+          </div>
+          <div id="chartLegend" class="chart-legend"></div>
+          <div id="chartSvgWrap" class="chart-svg-wrap"></div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card hl">
+            <div class="kpi-title">
+              <span>Expected Shortfall</span>
+              <button class="help-dot" onclick="openGuide('es')">?</button>
+            </div>
+            <div class="kpi-sub">Худшие 5% месяцев</div>
+            <div id="kpiES" class="kpi-val c-red">—</div>
+            <div class="kpi-foot">средний убыток в стрессе</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-title">
+              <span>Sharpe Ratio</span>
+              <button class="help-dot" onclick="openGuide('sharpe')">?</button>
+            </div>
+            <div class="kpi-sub">Доходность на единицу риска</div>
+            <div id="kpiSharpe" class="kpi-val c-cyan">—</div>
+            <div id="kpiSharpeBench" class="kpi-foot">S&P 500: —</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="stat-row">
+            <span class="stat-k">5л CAGR vs S&P 500 <button class="help-dot" onclick="openGuide('cagr')">?</button></span>
+            <span id="stCagr" class="stat-v">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-k">Макс. просадка (5л) <button class="help-dot" onclick="openGuide('mdd')">?</button></span>
+            <span id="stMdd" class="stat-v c-red">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-k">Рост / Падение (Capture) <button class="help-dot" onclick="openGuide('capture')">?</button></span>
+            <span id="stCapture" class="stat-v">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-k">Sortino Ratio <button class="help-dot" onclick="openGuide('sortino')">?</button></span>
+            <span id="stSortino" class="stat-v">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-k">Годовая волатильность</span>
+            <span id="stVol" class="stat-v">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-k">Корреляция с S&P 500 <button class="help-dot" onclick="openGuide('corr')">?</button></span>
+            <span id="stCorr" class="stat-v">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-k">Сквозная доля Tech <button class="help-dot" onclick="openGuide('sectors')">?</button></span>
+            <span id="stTech" class="stat-v c-cyan">—</span>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <div class="section-label">Разбор простыми словами</div>
+        </div>
+        <div class="card">
+          <div class="insight-block">
+            <div class="insight-title">Реакция на движение рынка</div>
+            <div id="txtBeta">—</div>
+          </div>
+          <div class="insight-block" style="border-left-color: var(--amber);">
+            <div class="insight-title" style="color: var(--amber);">Концентрация и риск отдельных акций</div>
+            <div id="txtConc">—</div>
+          </div>
+          <div class="insight-block" style="border-left-color: var(--teal);">
+            <div class="insight-title" style="color: var(--teal);">Сквозной вес технологий</div>
+            <div id="txtTech">—</div>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <div class="section-label">Итоговый вывод (Risk-Adjusted)</div>
+        </div>
+        <div id="verdictBox" class="verdict-card">—</div>
       </div>
 
-      <div class="card">
-        <div class="stat-row">
-          <span class="stat-k">5л CAGR vs S&P 500 <button class="help-dot" onclick="openGuide('cagr')">?</button></span>
-          <span id="stCagr" class="stat-v">—</span>
+      <!-- Вкладка 2: Кризисы и вклад в риск -->
+      <div id="tab-risks" class="tab-panel">
+        <div class="section-head" style="margin-top:4px;">
+          <div class="section-label">Стресс-тест по кризисам</div>
         </div>
-        <div class="stat-row">
-          <span class="stat-k">Макс. просадка (5л) <button class="help-dot" onclick="openGuide('mdd')">?</button></span>
-          <span id="stMdd" class="stat-v c-red">—</span>
+        <div class="card" id="crisesList"></div>
+
+        <div class="section-head">
+          <div class="section-label">Вклад позиций в риск</div>
+          <button class="help-dot" onclick="openGuide('risk_contrib')">?</button>
         </div>
-        <div class="stat-row">
-          <span class="stat-k">Рост / Падение (Capture) <button class="help-dot" onclick="openGuide('capture')">?</button></span>
-          <span id="stCapture" class="stat-v">—</span>
-        </div>
-        <div class="stat-row">
-          <span class="stat-k">Sortino Ratio <button class="help-dot" onclick="openGuide('sortino')">?</button></span>
-          <span id="stSortino" class="stat-v">—</span>
-        </div>
-        <div class="stat-row">
-          <span class="stat-k">Годовая волатильность</span>
-          <span id="stVol" class="stat-v">—</span>
-        </div>
-        <div class="stat-row">
-          <span class="stat-k">Корреляция с S&P 500 <button class="help-dot" onclick="openGuide('corr')">?</button></span>
-          <span id="stCorr" class="stat-v">—</span>
-        </div>
-        <div class="stat-row">
-          <span class="stat-k">Сквозная доля Tech <button class="help-dot" onclick="openGuide('sectors')">?</button></span>
-          <span id="stTech" class="stat-v c-cyan">—</span>
-        </div>
+        <div class="card" id="riskPositions"></div>
       </div>
 
-      <div class="section-head">
-        <div class="section-label">Разбор простыми словами</div>
-      </div>
-      <div class="card">
-        <div class="insight-block">
-          <div class="insight-title">Реакция на движение рынка</div>
-          <div id="txtBeta">—</div>
+      <!-- Вкладка 3: Сквозные сектора -->
+      <div id="tab-sectors" class="tab-panel">
+        <div class="section-head" style="margin-top:4px;">
+          <div class="section-label">Сквозные сектора (с учётом ETF)</div>
+          <button class="help-dot" onclick="openGuide('sectors')">?</button>
         </div>
-        <div class="insight-block" style="border-left-color: var(--amber);">
-          <div class="insight-title" style="color: var(--amber);">Концентрация и риск отдельных акций</div>
-          <div id="txtConc">—</div>
-        </div>
-        <div class="insight-block" style="border-left-color: var(--teal);">
-          <div class="insight-title" style="color: var(--teal);">Сквозной вес технологий</div>
-          <div id="txtTech">—</div>
-        </div>
+        <div class="card" id="sectorsBox"></div>
       </div>
-
-      <div class="section-head">
-        <div class="section-label">Стресс-тест по кризисам</div>
-      </div>
-      <div class="card" id="crisesList"></div>
-
-      <div class="section-head">
-        <div class="section-label">Вклад позиций в риск</div>
-        <button class="help-dot" onclick="openGuide('risk_contrib')">?</button>
-      </div>
-      <div class="card" id="riskPositions"></div>
-
-      <div class="section-head">
-        <div class="section-label">Сквозные сектора (с учётом ETF)</div>
-        <button class="help-dot" onclick="openGuide('sectors')">?</button>
-      </div>
-      <div class="card" id="sectorsBox"></div>
-
-      <div class="section-head">
-        <div class="section-label">Итоговый вывод (Risk-Adjusted)</div>
-      </div>
-      <div id="verdictBox" class="verdict-card">—</div>
     </div>
 
-    <div class="footer-note">
-      Исторические данные не гарантируют будущей доходности.<br />
-      Инструмент канала «От тенге к миллионам»
+    <div class="disclaimer-box">
+      <strong>Не является индивидуальной инвестиционной рекомендацией (ИИР).</strong><br />
+      Исторические данные не гарантируют будущей доходности. Инструмент канала «От тенге к миллионам».
     </div>
   </div>
 
@@ -501,6 +627,37 @@
   </div>
 
   <script>
+    const STORAGE_KEY = "xray_portfolio_v1";
+
+    const PRESETS = {
+      index: [
+        { ticker: "VOO", name: "Vanguard S&P 500 ETF", weight: 60 },
+        { ticker: "VWRA.L", name: "FTSE All-World UCITS", weight: 20 },
+        { ticker: "SCHD", name: "US Dividend Equity ETF", weight: 10 },
+        { ticker: "GLD", name: "SPDR Gold Shares", weight: 10 },
+      ],
+      growth: [
+        { ticker: "QQQ", name: "Nasdaq 100 ETF", weight: 40 },
+        { ticker: "NVDA", name: "NVIDIA Corp.", weight: 25 },
+        { ticker: "MSFT", name: "Microsoft Corp.", weight: 20 },
+        { ticker: "AVGO", name: "Broadcom Inc.", weight: 15 },
+      ],
+      balanced: [
+        { ticker: "VOO", name: "Vanguard S&P 500 ETF", weight: 45 },
+        { ticker: "NVDA", name: "NVIDIA Corp.", weight: 20 },
+        { ticker: "JPM", name: "JPMorgan Chase", weight: 15 },
+        { ticker: "WMT", name: "Walmart Inc.", weight: 10 },
+        { ticker: "GLD", name: "SPDR Gold Shares", weight: 10 },
+      ],
+      defensive: [
+        { ticker: "VOO", name: "Vanguard S&P 500 ETF", weight: 35 },
+        { ticker: "SCHD", name: "US Dividend Equity ETF", weight: 25 },
+        { ticker: "TLT", name: "US Treasury 20+ Yr ETF", weight: 20 },
+        { ticker: "GLD", name: "SPDR Gold Shares", weight: 10 },
+        { ticker: "KO", name: "Coca-Cola Co.", weight: 10 },
+      ],
+    };
+
     const GUIDE_ITEMS = [
       {
         id: "beta",
@@ -564,6 +721,12 @@
       }
     ];
 
+    function esc(s) {
+      const d = document.createElement("div");
+      d.textContent = String(s);
+      return d.innerHTML;
+    }
+
     function openGuide(focusId) {
       const body = document.getElementById("guideBody");
       body.innerHTML = GUIDE_ITEMS.map(item => `
@@ -587,7 +750,13 @@
       document.getElementById("guideModal").classList.remove("open");
     }
 
-    const tgInitData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || "";
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + tabName));
+    }
+
+    const tg = (window.Telegram && window.Telegram.WebApp) || null;
+    const tgInitData = (tg && tg.initData) || "";
 
     async function checkAccess() {
       try {
@@ -610,20 +779,66 @@
       document.body.classList.toggle("light", isLight);
       themeBtn.textContent = isLight ? "🌙" : "☀️";
     }
-    if (window.Telegram && window.Telegram.WebApp) {
-      const tg = window.Telegram.WebApp;
+    if (tg) {
       tg.ready();
       tg.expand();
       if (tg.colorScheme === "light") setLight(true);
     }
     themeBtn.addEventListener("click", () => setLight(!document.body.classList.contains("light")));
 
-    let portfolio = [
-      { ticker: "VOO", name: "Vanguard S&P 500 ETF", weight: 45 },
-      { ticker: "NVDA", name: "NVIDIA Corporation", weight: 25 },
-      { ticker: "AAPL", name: "Apple Inc.", weight: 15 },
-      { ticker: "KO", name: "The Coca-Cola Company", weight: 15 },
-    ];
+    let portfolio = PRESETS.balanced.map(p => ({ ...p }));
+    let lastResult = null;
+    let lastPortfolioLabel = "";
+    let baseline = null;
+
+    const saveStateEl = document.getElementById("saveState");
+
+    function hasCloudStorage() {
+      return !!(tg && tg.CloudStorage && (!tg.isVersionAtLeast || tg.isVersionAtLeast("6.9")));
+    }
+
+    function savePortfolio() {
+      const payload = JSON.stringify(portfolio);
+      try { localStorage.setItem(STORAGE_KEY, payload); } catch {}
+      if (hasCloudStorage()) {
+        try { tg.CloudStorage.setItem(STORAGE_KEY, payload); } catch {}
+      }
+      saveStateEl.textContent = "Сохранено ✓";
+    }
+
+    function loadSavedPortfolio() {
+      try {
+        const local = localStorage.getItem(STORAGE_KEY);
+        if (local) {
+          const parsed = JSON.parse(local);
+          if (Array.isArray(parsed) && parsed.length) portfolio = parsed;
+        }
+      } catch {}
+      renderPortfolio(false);
+
+      if (hasCloudStorage()) {
+        try {
+          tg.CloudStorage.getItem(STORAGE_KEY, (err, val) => {
+            if (!err && val) {
+              try {
+                const parsed = JSON.parse(val);
+                if (Array.isArray(parsed) && parsed.length) {
+                  portfolio = parsed;
+                  try { localStorage.setItem(STORAGE_KEY, val); } catch {}
+                  renderPortfolio(false);
+                }
+              } catch {}
+            }
+          });
+        } catch {}
+      }
+    }
+
+    function applyPreset(key) {
+      if (!PRESETS[key]) return;
+      portfolio = PRESETS[key].map(p => ({ ...p }));
+      renderPortfolio(true);
+    }
 
     const posListEl = document.getElementById("posList");
     const sumStatusEl = document.getElementById("sumStatus");
@@ -632,17 +847,11 @@
     const errorBox = document.getElementById("errorBox");
     const analyzeBtn = document.getElementById("analyzeBtn");
 
-    function esc(s) {
-      const d = document.createElement("div");
-      d.textContent = String(s);
-      return d.innerHTML;
-    }
-
     function totalWeight() {
       return portfolio.reduce((a, p) => a + (parseFloat(p.weight) || 0), 0);
     }
 
-    function renderPortfolio() {
+    function renderPortfolio(shouldSave = true) {
       posListEl.innerHTML = portfolio.map((p, i) => `
         <div class="pos-row">
           <div class="pos-info">
@@ -661,15 +870,17 @@
         inp.addEventListener("input", e => {
           portfolio[Number(e.target.dataset.idx)].weight = parseFloat(e.target.value) || 0;
           updateSumUI();
+          savePortfolio();
         });
       });
       posListEl.querySelectorAll(".btn-del").forEach(btn => {
         btn.addEventListener("click", e => {
           portfolio.splice(Number(e.target.dataset.del), 1);
-          renderPortfolio();
+          renderPortfolio(true);
         });
       });
       updateSumUI();
+      if (shouldSave) savePortfolio();
     }
 
     function updateSumUI() {
@@ -683,7 +894,7 @@
       if (!portfolio.some(p => p.ticker === sym)) {
         const rem = Math.max(0, Math.round((100 - totalWeight()) * 10) / 10);
         portfolio.push({ ticker: sym, name: name || sym, weight: rem > 0 ? rem : 10 });
-        renderPortfolio();
+        renderPortfolio(true);
       }
       searchInput.value = "";
       dropdown.classList.remove("open");
@@ -722,7 +933,7 @@
       const s = totalWeight();
       if (s <= 0 || !portfolio.length) return;
       portfolio = portfolio.map(p => ({ ...p, weight: Math.round((p.weight / s) * 1000) / 10 }));
-      renderPortfolio();
+      renderPortfolio(true);
     });
 
     function showError(msg) {
@@ -730,7 +941,138 @@
       errorBox.style.display = "block";
     }
 
+    function fmtMoney(v) {
+      return "$" + Math.round(Number(v) || 0).toLocaleString("ru-RU");
+    }
+
+    function renderChart(chart) {
+      const card = document.getElementById("chartCard");
+      if (!chart || !chart.portfolio || chart.portfolio.length < 2) {
+        card.style.display = "none";
+        return;
+      }
+      card.style.display = "block";
+      document.getElementById("chartTitle").textContent = `Рост ${fmtMoney(chart.start_amount)} за ${chart.period_years} г.`;
+      document.getElementById("chartLegend").innerHTML = `
+        <span class="leg-item" style="color:var(--cyan)"><span class="leg-dot" style="background:var(--cyan)"></span>Портфель: ${fmtMoney(chart.port_end)}</span>
+        <span class="leg-item" style="color:var(--muted)"><span class="leg-dot" style="background:#64748b"></span>S&P 500: ${fmtMoney(chart.sp500_end)}</span>
+      `;
+
+      const W = 400, H = 165;
+      const padL = 46, padR = 10, padT = 12, padB = 24;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const allVals = chart.portfolio.concat(chart.sp500);
+      let minV = Math.min(...allVals);
+      let maxV = Math.max(...allVals);
+      if (maxV <= minV) { maxV = minV + 1000; }
+      const padV = (maxV - minV) * 0.08;
+      minV = Math.max(0, minV - padV);
+      maxV = maxV + padV;
+
+      const n = chart.portfolio.length;
+      const xOf = i => padL + (i / (n - 1)) * plotW;
+      const yOf = v => padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+
+      const pPts = chart.portfolio.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+      const sPts = chart.sp500.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+      const areaPts = `${padL},${padT + plotH} ${pPts} ${(padL + plotW).toFixed(1)},${padT + plotH}`;
+
+      const midV = (minV + maxV) / 2;
+      const dStart = chart.dates[0];
+      const dMid = chart.dates[Math.floor(n / 2)];
+      const dEnd = chart.dates[n - 1];
+
+      document.getElementById("chartSvgWrap").innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="portGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.26" />
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0" />
+            </linearGradient>
+          </defs>
+          <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="currentColor" stroke-opacity="0.1" />
+          <line x1="${padL}" y1="${(padT + plotH / 2).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH / 2).toFixed(1)}" stroke="currentColor" stroke-opacity="0.1" stroke-dasharray="3 3" />
+          <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="currentColor" stroke-opacity="0.12" />
+
+          <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" font-size="9.5" fill="#8b95a5">$${(maxV / 1000).toFixed(1)}k</text>
+          <text x="${padL - 6}" y="${(padT + plotH / 2 + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#8b95a5">$${(midV / 1000).toFixed(1)}k</text>
+          <text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" font-size="9.5" fill="#8b95a5">$${(minV / 1000).toFixed(1)}k</text>
+
+          <polygon points="${areaPts}" fill="url(#portGrad)" />
+          <polyline points="${sPts}" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="4 3" />
+          <polyline points="${pPts}" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+
+          <text x="${padL}" y="${H - 5}" text-anchor="start" font-size="9.5" fill="#8b95a5">${esc(dStart)}</text>
+          <text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="#8b95a5">${esc(dMid)}</text>
+          <text x="${W - padR}" y="${H - 5}" text-anchor="end" font-size="9.5" fill="#8b95a5">${esc(dEnd)}</text>
+        </svg>
+      `;
+    }
+
+    function pinBaseline() {
+      if (!lastResult) return;
+      baseline = {
+        metrics: { ...lastResult.metrics },
+        label: lastPortfolioLabel,
+      };
+      renderComparison();
+    }
+
+    function clearBaseline() {
+      baseline = null;
+      renderComparison();
+    }
+
+    function renderComparison() {
+      const box = document.getElementById("compareBox");
+      const pinBtn = document.getElementById("pinBtn");
+      if (!baseline || !lastResult) {
+        box.style.display = "none";
+        pinBtn.textContent = "📌 Зафиксировать как «Было» (режим «Что если?»)";
+        return;
+      }
+      pinBtn.textContent = "🔄 Обновить «Было» текущим портфелем";
+      const b = baseline.metrics;
+      const c = lastResult.metrics;
+
+      const deltaItem = (title, oldV, newV, suffix, higherIsBetter) => {
+        const diff = Math.round((newV - oldV) * 100) / 100;
+        let cls = "";
+        if (Math.abs(diff) >= 0.05) {
+          const good = higherIsBetter ? diff > 0 : diff < 0;
+          cls = good ? "c-green" : "c-red";
+        }
+        const sign = diff > 0 ? "+" : "";
+        const dTxt = Math.abs(diff) < 0.05 ? "без изменений" : `${sign}${diff}${suffix}`;
+        return `
+          <div class="cmp-item">
+            <div class="cmp-k">${esc(title)}</div>
+            <div class="cmp-v">${oldV}${suffix} → ${newV}${suffix}</div>
+            <div class="cmp-d ${cls}">${esc(dTxt)}</div>
+          </div>
+        `;
+      };
+
+      box.style.display = "block";
+      box.innerHTML = `
+        <div class="cmp-head">
+          <span class="cmp-title">Сравнение «Было → Стало»</span>
+          <button class="btn-link" onclick="clearBaseline()">Сбросить ×</button>
+        </div>
+        <div class="cmp-sub">База («Было»): ${esc(baseline.label)}</div>
+        <div class="cmp-grid">
+          ${deltaItem("Бета к рынку", b.beta, c.beta, "", false)}
+          ${deltaItem("5л CAGR", b.cagr_pct, c.cagr_pct, "%", true)}
+          ${deltaItem("Sharpe Ratio", b.sharpe, c.sharpe, "", true)}
+          ${deltaItem("Макс. просадка", b.max_drawdown_pct, c.max_drawdown_pct, "%", true)}
+        </div>
+      `;
+    }
+
     function renderResults(data) {
+      lastResult = data;
       const m = data.metrics;
       const ex = data.explanations;
 
@@ -742,6 +1084,8 @@
 
       document.getElementById("shCagr").textContent = `5л CAGR: ${m.cagr_pct > 0 ? "+" : ""}${m.cagr_pct}%`;
       document.getElementById("shAlpha").textContent = `Альфа: ${m.alpha_pct > 0 ? "+" : ""}${m.alpha_pct}%`;
+
+      renderChart(data.chart);
 
       document.getElementById("kpiES").textContent = `${m.expected_shortfall_95_pct}%`;
       document.getElementById("kpiSharpe").textContent = m.sharpe.toFixed(2);
@@ -817,6 +1161,7 @@
         </div>
       `).join("");
 
+      renderComparison();
       const resEl = document.getElementById("results");
       resEl.style.display = "block";
       resEl.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -826,6 +1171,7 @@
       errorBox.style.display = "none";
       const valid = portfolio.filter(p => p.weight > 0);
       if (!valid.length) return showError("Добавьте хотя бы одну бумагу с весом больше 0%.");
+      lastPortfolioLabel = valid.map(p => `${p.ticker} ${p.weight}%`).join(", ");
       analyzeBtn.disabled = true;
       analyzeBtn.textContent = "Загружаем котировки и считаем риски...";
       try {
@@ -845,7 +1191,7 @@
       }
     });
 
-    renderPortfolio();
+    loadSavedPortfolio();
   </script>
 </body>
 </html>

@@ -118,8 +118,6 @@ KNOWN_ETFS = {
     "ETHA": {"name": "iShares Ethereum Trust", "broad": False, "proxy": "QQQ", "sectors": {"Crypto": 1.0}},
 }
 
-# Встроенный словарь популярных акций: тикер -> (название, сектор EN, ориентир. капитализация в $ млрд)
-# Нужен, чтобы обходить лимиты Yahoo Finance (.info 401/429) на облачных IP Render.
 KNOWN_STOCKS = {
     # Технологии и полупроводники
     "AAPL": ("Apple Inc.", "Technology", 3400.0),
@@ -366,7 +364,6 @@ def get_asset_meta(ticker: str) -> dict:
     """Определяет тип бумаги, капитализацию и сквозные сектора (с приоритетом встроенных словарей)."""
     t = ticker.upper()
 
-    # 1. Встроенные ETF
     if t in KNOWN_ETFS:
         info = KNOWN_ETFS[t]
         sectors = info["sectors"]
@@ -383,7 +380,6 @@ def get_asset_meta(ticker: str) -> dict:
             "proxy": info["proxy"],
         }
 
-    # 2. Встроенные популярные акции (работает мгновенно и не боится 401 от Yahoo)
     if t in KNOWN_STOCKS:
         name, sector_en, mcap_b = KNOWN_STOCKS[t]
         return {
@@ -399,7 +395,6 @@ def get_asset_meta(ticker: str) -> dict:
             "proxy": SECTOR_PROXIES.get(sector_en, "SPY"),
         }
 
-    # 3. Кэш SQLite для остальных редких бумаг
     cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d")
     stale_meta = None
 
@@ -422,7 +417,6 @@ def get_asset_meta(ticker: str) -> dict:
         if is_valid:
             stale_meta = parsed_meta
 
-    # 4. Запрос в Yahoo Finance (.info + резервный поиск без crumb)
     info = {}
     try:
         info = yf.Ticker(t).info or {}
@@ -468,7 +462,6 @@ def get_asset_meta(ticker: str) -> dict:
         "proxy": proxy,
     }
 
-    # Сохраняем в кэш только полноценные метаданные (не кэшируем пустой фолбэк при 401)
     if is_etf or sector_en != "Other":
         with _get_conn() as conn:
             conn.execute(
@@ -552,6 +545,37 @@ def calc_capture_ratios(port_daily: pd.Series, bench_daily: pd.Series) -> tuple[
     return round(upside, 0), round(downside, 0)
 
 
+def build_growth_chart(port_ret: pd.Series, bench_ret: pd.Series, start_date: pd.Timestamp, start_amount: float = 10000.0) -> dict:
+    """Строит облегчённый ряд роста $10 000 (портфель vs S&P 500) для SVG-графика."""
+    p_wealth = start_amount * (1 + port_ret).cumprod()
+    b_wealth = start_amount * (1 + bench_ret).cumprod()
+
+    dates_all = [start_date] + list(p_wealth.index)
+    p_vals_all = [start_amount] + [float(v) for v in p_wealth.values]
+    b_vals_all = [start_amount] + [float(v) for v in b_wealth.values]
+
+    n = len(dates_all)
+    max_pts = 65
+    if n > max_pts:
+        idxs = sorted(set(np.linspace(0, n - 1, max_pts, dtype=int).tolist()))
+    else:
+        idxs = list(range(n))
+
+    dates_out = [dates_all[i].strftime("%m.%Y") for i in idxs]
+    p_out = [round(p_vals_all[i], 0) for i in idxs]
+    b_out = [round(b_vals_all[i], 0) for i in idxs]
+
+    return {
+        "dates": dates_out,
+        "portfolio": p_out,
+        "sp500": b_out,
+        "start_amount": int(start_amount),
+        "port_end": int(round(p_vals_all[-1], 0)),
+        "sp500_end": int(round(b_vals_all[-1], 0)),
+        "period_years": round(len(port_ret) / 252, 1),
+    }
+
+
 def analyze_portfolio(positions: list[dict], risk_free_rate: float = 0.04) -> dict:
     if not positions:
         raise ValueError("Портфель пуст.")
@@ -581,6 +605,8 @@ def analyze_portfolio(positions: list[dict], risk_free_rate: float = 0.04) -> di
     asset_rets = rets[tickers]
     bench_ret = rets["^GSPC"]
     port_ret = pd.Series(asset_rets.values @ weights, index=rets.index)
+
+    chart_data = build_growth_chart(port_ret, bench_ret, recent_prices.index[0])
 
     cov_pm = np.cov(port_ret, bench_ret)[0, 1]
     var_m = np.var(bench_ret, ddof=1)
@@ -657,7 +683,7 @@ def analyze_portfolio(positions: list[dict], risk_free_rate: float = 0.04) -> di
     }
     effective_tech_pct = round(direct_tech_pct + etf_tech_pct, 1)
 
-    # Умный анализ концентрации (отдельные акции против фондов)
+    # Умный анализ концентрации
     broad_etf_weight = float(sum(weights[i] for i, t in enumerate(tickers) if metas[t]["broad"]) * 100)
     single_stocks = [
         (t, float(weights[i] * 100)) for i, t in enumerate(tickers) if not metas[t]["is_etf"]
@@ -693,18 +719,23 @@ def analyze_portfolio(positions: list[dict], risk_free_rate: float = 0.04) -> di
             f"({top_risk_pos['risk_contrib_pct']:.1f}% общего риска)."
         )
 
-    # Текст про сквозную долю технологий
+    # Текст про сквозную долю технологий (уточнённые пороги: 48% сильный, 38% умеренный)
     tech_detail = f"({direct_tech_pct:.1f}% напрямую + {etf_tech_pct:.1f}% внутри ETF)" if etf_tech_pct > 0.5 and direct_tech_pct > 0.5 else ""
-    if effective_tech_pct >= 45:
+    if effective_tech_pct >= 48:
         tech_text = (
             f"Сквозная доля технологий — {effective_tech_pct:.1f}% {tech_detail}. "
-            f"Для сравнения: в самом S&P 500 технологии занимают ~32%. У вас сильный перевес в Tech: "
-            f"на буме ИИ и роста это даёт ускорение, но при ротации рынка из техсектора просадка будет глубже индекса."
+            f"В самом S&P 500 технологии занимают ~32%. У вас сильный перевес в Tech: "
+            f"на буме ИИ и роста это даёт ускорение, но при ротации рынка из техсектора просадка будет заметно глубже индекса."
         )
-    elif effective_tech_pct >= 28:
+    elif effective_tech_pct >= 38:
+        tech_text = (
+            f"Сквозная доля технологий — {effective_tech_pct:.1f}% {tech_detail} — это умеренный перевес над весом в S&P 500 (~32%). "
+            f"Портфель делает дополнительную ставку на техсектор: в фазе роста это помогает обгонять рынок, но повышает чувствительность к коррекциям в IT."
+        )
+    elif effective_tech_pct >= 26:
         tech_text = (
             f"Сквозная доля технологий — {effective_tech_pct:.1f}% {tech_detail}, что близко к весу в S&P 500 (~32%). "
-            f"Портфель сбалансирован по отраслям и не делает экстремальной ставки на один сектор."
+            f"Портфель сбалансирован по отраслям и не делает избыточной ставки на один сектор."
         )
     else:
         tech_text = (
@@ -803,6 +834,7 @@ def analyze_portfolio(positions: list[dict], risk_free_rate: float = 0.04) -> di
             "direct_tech_pct": round(direct_tech_pct, 1),
             "etf_tech_pct": round(etf_tech_pct, 1),
         },
+        "chart": chart_data,
         "explanations": {
             "beta": beta_text,
             "concentration": conc_text,
