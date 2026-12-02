@@ -436,7 +436,7 @@
     text-align: center;
     box-shadow: 0 10px 30px rgba(10, 54, 71, 0.12);
   }
-.tg-gate-logo {
+  .tg-gate-logo {
     width: 64px;
     height: 64px;
     margin: 0 auto 14px;
@@ -534,6 +534,7 @@
       <img src="https://bond-calc.pages.dev/logo.jpg" alt="От тенге к миллионам" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
       <span style="display:none;">₸</span>
     </div>
+    <div class="tg-gate-brand">От тенге к миллионам</div>
 
     <div id="tgGateLoading">
       <div class="tg-gate-spinner"></div>
@@ -554,6 +555,7 @@
 (function () {
   var PAY_BOT_URL = 'https://t.me/paytenge_bot';
   var SESS_KEY = 'partner_sess_token';
+  var EDGE_KEY = 'partner_edge_token';
   var tg = window.Telegram && window.Telegram.WebApp;
   if (tg) { tg.ready(); tg.expand(); }
 
@@ -571,6 +573,8 @@
   }
 
   function showLocked(title, desc, showPay, retryLabel, closeOnRetry) {
+    var shell = document.getElementById('appShell');
+    if (shell) shell.style.display = 'none';
     loadingEl.classList.add('tg-gate-hidden');
     lockedEl.classList.remove('tg-gate-hidden');
     titleEl.textContent = title;
@@ -581,6 +585,8 @@
   }
 
   function unlock() {
+    var shell = document.getElementById('appShell');
+    if (shell) shell.style.display = 'block';
     if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
   }
 
@@ -613,6 +619,9 @@
         if (data.sessionToken) {
           try { sessionStorage.setItem(SESS_KEY, data.sessionToken); } catch (_) {}
         }
+        if (data.edgeToken) {
+          try { sessionStorage.setItem(EDGE_KEY, data.edgeToken); } catch (_) {}
+        }
         unlock();
         return;
       }
@@ -627,7 +636,10 @@
           false
         );
       } else if (reason === 'expired' || reason === 'replay_detected' || reason === 'session_expired') {
-        try { sessionStorage.removeItem(SESS_KEY); } catch (_) {}
+        try {
+          sessionStorage.removeItem(SESS_KEY);
+          sessionStorage.removeItem(EDGE_KEY);
+        } catch (_) {}
         showLocked(
           'Сессия устарела',
           'Закройте это окно и откройте приложение заново через кнопку меню в боте.',
@@ -673,7 +685,7 @@
 </script>
 <!-- === КОНЕЦ БЛОКА ПРОВЕРКИ === -->
 
-  <div class="container">
+  <div class="container" id="appShell" style="display:none;">
     <div class="hero-banner">
       <div class="hero-left">
         <div class="hero-logo-wrap">
@@ -741,7 +753,7 @@
       <div id="tab-summary" class="tab-panel active">
         <div class="summary-hero">
           <div class="sh-label">
-            Бета портфеля к S&amp;P 500
+            Бета портфеля к S&P 500
             <button class="help-dot on-dark" onclick="openGuide('beta')">?</button>
           </div>
           <div class="sh-main">
@@ -757,7 +769,7 @@
         <!-- График Портфель vs S&P 500 -->
         <div id="chartCard" class="chart-card" style="display:none;">
           <div class="section-head" style="margin:0 0 8px;">
-            <div id="chartTitle" class="section-label">Рост $10 000: Портфель vs S&amp;P 500</div>
+            <div id="chartTitle" class="section-label">Рост $10 000: Портфель vs S&P 500</div>
           </div>
           <div id="chartLegend" class="chart-legend"></div>
           <div id="chartSvgWrap" class="chart-svg-wrap"></div>
@@ -780,13 +792,13 @@
             </div>
             <div class="kpi-sub">Доходность на единицу риска</div>
             <div id="kpiSharpe" class="kpi-val c-cyan">—</div>
-            <div id="kpiSharpeBench" class="kpi-foot">S&amp;P 500: —</div>
+            <div id="kpiSharpeBench" class="kpi-foot">S&P 500: —</div>
           </div>
         </div>
 
         <div class="card">
           <div class="stat-row">
-            <span class="stat-k">5л CAGR vs S&amp;P 500 <button class="help-dot" onclick="openGuide('cagr')">?</button></span>
+            <span class="stat-k">5л CAGR vs S&P 500 <button class="help-dot" onclick="openGuide('cagr')">?</button></span>
             <span id="stCagr" class="stat-v">—</span>
           </div>
           <div class="stat-row">
@@ -806,7 +818,7 @@
             <span id="stVol" class="stat-v">—</span>
           </div>
           <div class="stat-row">
-            <span class="stat-k">Корреляция с S&amp;P 500 <button class="help-dot" onclick="openGuide('corr')">?</button></span>
+            <span class="stat-k">Корреляция с S&P 500 <button class="help-dot" onclick="openGuide('corr')">?</button></span>
             <span id="stCorr" class="stat-v">—</span>
           </div>
           <div class="stat-row">
@@ -1012,6 +1024,16 @@
     const tg = (window.Telegram && window.Telegram.WebApp) || null;
     const tgInitData = (tg && tg.initData) || "";
 
+    function getAuthHeaders(extra = {}) {
+      let edgeTok = "";
+      try { edgeTok = sessionStorage.getItem("partner_edge_token") || ""; } catch (_) {}
+      return {
+        ...extra,
+        "X-Telegram-Init-Data": tgInitData,
+        "X-Edge-Token": edgeTok
+      };
+    }
+
     const themeBtn = document.getElementById("themeBtn");
     function setLight(isLight) {
       document.body.classList.toggle("light", isLight);
@@ -1146,8 +1168,9 @@
       timer = setTimeout(async () => {
         try {
           const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
-            headers: { "X-Telegram-Init-Data": tgInitData }
+            headers: getAuthHeaders()
           });
+          if (!res.ok) { dropdown.classList.remove("open"); return; }
           const data = await res.json();
           if (!data.results || !data.results.length) { dropdown.classList.remove("open"); return; }
           dropdown.innerHTML = data.results.map(x => `
@@ -1193,7 +1216,7 @@
       document.getElementById("chartTitle").textContent = `Рост ${fmtMoney(chart.start_amount)} за ${chart.period_years} г.`;
       document.getElementById("chartLegend").innerHTML = `
         <span class="leg-item" style="color:var(--cyan)"><span class="leg-dot" style="background:var(--cyan)"></span>Портфель: ${fmtMoney(chart.port_end)}</span>
-        <span class="leg-item" style="color:var(--muted)"><span class="leg-dot" style="background:#64748b"></span>S&amp;P 500: ${fmtMoney(chart.sp500_end)}</span>
+        <span class="leg-item" style="color:var(--muted)"><span class="leg-dot" style="background:#64748b"></span>S&P 500: ${fmtMoney(chart.sp500_end)}</span>
       `;
 
       const W = 400, H = 165;
@@ -1359,7 +1382,7 @@
                 <span class="bar-num ${worse ? "c-red" : "c-amber"}">${c.portfolio_dd_pct}%</span>
               </div>
               <div class="bar-line">
-                <span class="bar-lbl">S&amp;P 500</span>
+                <span class="bar-lbl">S&P 500</span>
                 <div class="bar-track"><div class="bar-fill" style="width:${sAbs}%;background:#64748b"></div></div>
                 <span class="bar-num">${c.sp500_dd_pct}%</span>
               </div>
@@ -1415,10 +1438,13 @@
       try {
         const resp = await fetch("/api/analyze", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": tgInitData },
+          headers: getAuthHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ positions: valid.map(p => ({ ticker: p.ticker, weight: p.weight })) })
         });
         const data = await resp.json();
+        if (resp.status === 401) {
+          throw new Error("Сессия истекла. Нажмите три точки вверху и выберите «Обновить страницу».");
+        }
         if (!resp.ok) throw new Error(data.detail || "Ошибка расчёта");
         renderResults(data);
       } catch (err) {
