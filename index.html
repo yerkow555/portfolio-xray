@@ -1034,6 +1034,52 @@
       };
     }
 
+    let _refreshPromise = null;
+    async function refreshEdgeToken() {
+      if (_refreshPromise) return _refreshPromise;
+      _refreshPromise = (async () => {
+        let savedToken = "";
+        try { savedToken = sessionStorage.getItem("partner_sess_token") || ""; } catch (_) {}
+        if (!tgInitData && !savedToken) return false;
+        try {
+          const r = await fetch("/api/check-auth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ initData: tgInitData, sessionToken: savedToken })
+          });
+          const data = await r.json();
+          if (r.ok && data && data.ok && data.edgeToken) {
+            try {
+              if (data.sessionToken) sessionStorage.setItem("partner_sess_token", data.sessionToken);
+              sessionStorage.setItem("partner_edge_token", data.edgeToken);
+            } catch (_) {}
+            return true;
+          }
+          const reason = (data && data.reason) || "";
+          if (reason === "not_member" || reason === "expired" || reason === "replay_detected" || reason === "session_expired") {
+            try {
+              sessionStorage.removeItem("partner_edge_token");
+              if (reason !== "not_member") sessionStorage.removeItem("partner_sess_token");
+            } catch (_) {}
+          }
+        } catch (_) {}
+        return false;
+      })().finally(() => { _refreshPromise = null; });
+      return _refreshPromise;
+    }
+
+    async function authFetch(url, options = {}) {
+      const baseHeaders = options.headers || {};
+      let resp = await fetch(url, { ...options, headers: getAuthHeaders(baseHeaders) });
+      if (resp.status === 401) {
+        const refreshed = await refreshEdgeToken();
+        if (refreshed) {
+          resp = await fetch(url, { ...options, headers: getAuthHeaders(baseHeaders) });
+        }
+      }
+      return resp;
+    }
+
     const themeBtn = document.getElementById("themeBtn");
     function setLight(isLight) {
       document.body.classList.toggle("light", isLight);
@@ -1167,9 +1213,7 @@
       if (!q) { dropdown.classList.remove("open"); return; }
       timer = setTimeout(async () => {
         try {
-          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
-            headers: getAuthHeaders()
-          });
+          const res = await authFetch(`/api/search?q=${encodeURIComponent(q)}`);
           if (!res.ok) { dropdown.classList.remove("open"); return; }
           const data = await res.json();
           if (!data.results || !data.results.length) { dropdown.classList.remove("open"); return; }
@@ -1436,9 +1480,9 @@
       analyzeBtn.disabled = true;
       analyzeBtn.textContent = "Загружаем котировки и считаем риски...";
       try {
-        const resp = await fetch("/api/analyze", {
+        const resp = await authFetch("/api/analyze", {
           method: "POST",
-          headers: getAuthHeaders({ "Content-Type": "application/json" }),
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ positions: valid.map(p => ({ ticker: p.ticker, weight: p.weight })) })
         });
         const data = await resp.json();
