@@ -20,6 +20,7 @@ warnings.filterwarnings("ignore")
 
 DB_PATH = Path(__file__).resolve().parent / "cache.db"
 _CALC_SEM = threading.Semaphore(2)
+META_SCHEMA_VERSION = 2
 
 SECTOR_PROXIES = {
     "Technology": "XLK",
@@ -48,7 +49,7 @@ SECTOR_RU = {
     "Basic Materials": "Сырьё и материалы",
     "Real Estate": "Недвижимость",
     "Bonds": "Облигации",
-    "Gold / Commodities": "Золото и сырьё",
+    "Gold / Commodities": "Драгметаллы и сырьё",
     "Crypto": "Криптоактивы",
     "Other": "Прочее",
 }
@@ -141,6 +142,7 @@ SMH_HOLDINGS = {
 }
 
 KNOWN_ETFS = {
+    # Индексные США и Мир
     "VOO": {
         "name": "Vanguard S&P 500 ETF", "broad": True, "proxy": "SPY",
         "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS,
@@ -174,13 +176,29 @@ KNOWN_ETFS = {
     "VWRA.L": {
         "name": "FTSE All-World UCITS", "broad": True, "proxy": "SPY",
         "sectors": WORLD_SECTORS, "holdings": WORLD_HOLDINGS,
-        "ter": 0.22, "pe": 21.0, "div_yield": 0.0, "geo": {"US": 0.63, "Developed": 0.27, "EM": 0.10}, "currency": "USD",
+        "ter": 0.22, "pe": 21.0, "div_yield": 0.0, "geo": {"US": 0.63, "Developed": 0.27, "EM": 0.10}, "currency": "Мультивалюта (листинг USD)",
     },
     "VT": {
         "name": "Total World Stock ETF", "broad": True, "proxy": "SPY",
         "sectors": WORLD_SECTORS, "holdings": WORLD_HOLDINGS,
-        "ter": 0.07, "pe": 21.0, "div_yield": 1.85, "geo": {"US": 0.63, "Developed": 0.27, "EM": 0.10}, "currency": "USD",
+        "ter": 0.07, "pe": 21.0, "div_yield": 1.85, "geo": {"US": 0.63, "Developed": 0.27, "EM": 0.10}, "currency": "Мультивалюта (листинг USD)",
     },
+    "VXUS": {
+        "name": "Total International Stock ETF", "broad": True, "proxy": "SPY",
+        "sectors": WORLD_SECTORS, "holdings": {},
+        "ter": 0.07, "pe": 15.5, "div_yield": 3.05, "geo": {"Developed": 0.73, "EM": 0.27}, "currency": "Мультивалюта (листинг USD)",
+    },
+    "VEA": {
+        "name": "FTSE Developed Markets ETF", "broad": True, "proxy": "SPY",
+        "sectors": WORLD_SECTORS, "holdings": {},
+        "ter": 0.06, "pe": 16.0, "div_yield": 3.10, "geo": {"Developed": 1.0}, "currency": "Мультивалюта (листинг USD)",
+    },
+    "VWO": {
+        "name": "FTSE Emerging Markets ETF", "broad": True, "proxy": "SPY",
+        "sectors": WORLD_SECTORS, "holdings": {},
+        "ter": 0.08, "pe": 14.0, "div_yield": 3.20, "geo": {"EM": 1.0}, "currency": "Мультивалюта (листинг USD)",
+    },
+    # Технологии и дивиденды
     "QQQ": {
         "name": "Nasdaq 100 ETF", "broad": False, "proxy": "QQQ",
         "sectors": QQQ_SECTORS, "holdings": QQQ_HOLDINGS,
@@ -206,25 +224,83 @@ KNOWN_ETFS = {
         "sectors": SCHD_SECTORS, "holdings": SCHD_HOLDINGS,
         "ter": 0.06, "pe": 16.5, "div_yield": 3.55, "geo": {"US": 1.0}, "currency": "USD",
     },
+    # Облигации
     "TLT": {
         "name": "US Treasury 20+ Yr ETF", "broad": True, "proxy": "SPY",
         "sectors": {"Bonds": 1.0}, "holdings": {}, "defensive": True,
-        "ter": 0.15, "pe": None, "div_yield": 4.20, "geo": {"US": 1.0}, "currency": "USD",
+        "ter": 0.15, "pe": None, "div_yield": 4.20, "geo": {"US": 1.0}, "currency": "Облигации (USD)",
     },
+    "IEF": {
+        "name": "US Treasury 7–10 Yr ETF", "broad": True, "proxy": "SPY",
+        "sectors": {"Bonds": 1.0}, "holdings": {}, "defensive": True,
+        "ter": 0.15, "pe": None, "div_yield": 3.85, "geo": {"US": 1.0}, "currency": "Облигации (USD)",
+    },
+    "SHY": {
+        "name": "US Treasury 1–3 Yr ETF", "broad": True, "proxy": "SPY",
+        "sectors": {"Bonds": 1.0}, "holdings": {}, "defensive": True,
+        "ter": 0.15, "pe": None, "div_yield": 4.10, "geo": {"US": 1.0}, "currency": "Облигации (USD)",
+    },
+    "SGOV": {
+        "name": "US Treasury 0–3 Mo ETF", "broad": True, "proxy": "SPY",
+        "sectors": {"Bonds": 1.0}, "holdings": {}, "defensive": True,
+        "ter": 0.09, "pe": None, "div_yield": 4.40, "geo": {"US": 1.0}, "currency": "Облигации (USD)",
+    },
+    "BND": {
+        "name": "Vanguard Total Bond Market", "broad": True, "proxy": "SPY",
+        "sectors": {"Bonds": 1.0}, "holdings": {}, "defensive": True,
+        "ter": 0.03, "pe": None, "div_yield": 4.10, "geo": {"US": 1.0}, "currency": "Облигации (USD)",
+    },
+    "AGG": {
+        "name": "iShares Core US Aggregate Bond", "broad": True, "proxy": "SPY",
+        "sectors": {"Bonds": 1.0}, "holdings": {}, "defensive": True,
+        "ter": 0.03, "pe": None, "div_yield": 4.05, "geo": {"US": 1.0}, "currency": "Облигации (USD)",
+    },
+    # Драгметаллы и сырьё
     "GLD": {
         "name": "SPDR Gold Shares", "broad": True, "proxy": "XLP",
         "sectors": {"Gold / Commodities": 1.0}, "holdings": {}, "defensive": True,
-        "ter": 0.40, "pe": None, "div_yield": 0.0, "geo": {"Defensive": 1.0}, "currency": "USD",
+        "ter": 0.40, "pe": None, "div_yield": 0.0, "geo": {"Defensive": 1.0}, "currency": "Золото (USD)",
     },
+    "IAU": {
+        "name": "iShares Gold Trust", "broad": True, "proxy": "XLP",
+        "sectors": {"Gold / Commodities": 1.0}, "holdings": {}, "defensive": True,
+        "ter": 0.25, "pe": None, "div_yield": 0.0, "geo": {"Defensive": 1.0}, "currency": "Золото (USD)",
+    },
+    "SGOL": {
+        "name": "abrdn Physical Gold Shares", "broad": True, "proxy": "XLP",
+        "sectors": {"Gold / Commodities": 1.0}, "holdings": {}, "defensive": True,
+        "ter": 0.17, "pe": None, "div_yield": 0.0, "geo": {"Defensive": 1.0}, "currency": "Золото (USD)",
+    },
+    "SLV": {
+        "name": "iShares Silver Trust", "broad": True, "proxy": "XLP",
+        "sectors": {"Gold / Commodities": 1.0}, "holdings": {}, "defensive": True,
+        "ter": 0.50, "pe": None, "div_yield": 0.0, "geo": {"Defensive": 1.0}, "currency": "Серебро (USD)",
+    },
+    "PPLT": {
+        "name": "abrdn Physical Platinum Shares", "broad": True, "proxy": "XLP",
+        "sectors": {"Gold / Commodities": 1.0}, "holdings": {}, "defensive": True,
+        "ter": 0.60, "pe": None, "div_yield": 0.0, "geo": {"Defensive": 1.0}, "currency": "Платина (USD)",
+    },
+    "USO": {
+        "name": "United States Oil Fund", "broad": False, "proxy": "XLE",
+        "sectors": {"Gold / Commodities": 1.0}, "holdings": {}, "defensive": True,
+        "ter": 0.60, "pe": None, "div_yield": 0.0, "geo": {"Defensive": 1.0}, "currency": "Сырьё (USD)",
+    },
+    "DBC": {
+        "name": "Invesco DB Commodity Tracking", "broad": True, "proxy": "XLE",
+        "sectors": {"Gold / Commodities": 1.0}, "holdings": {}, "defensive": True,
+        "ter": 0.85, "pe": None, "div_yield": 2.50, "geo": {"Defensive": 1.0}, "currency": "Сырьё (USD)",
+    },
+    # Крипто
     "IBIT": {
         "name": "iShares Bitcoin Trust", "broad": False, "proxy": "QQQ",
         "sectors": {"Crypto": 1.0}, "holdings": {},
-        "ter": 0.25, "pe": None, "div_yield": 0.0, "geo": {"Defensive": 1.0}, "currency": "USD",
+        "ter": 0.25, "pe": None, "div_yield": 0.0, "geo": {"Defensive": 1.0}, "currency": "Крипто (USD)",
     },
     "ETHA": {
         "name": "iShares Ethereum Trust", "broad": False, "proxy": "QQQ",
         "sectors": {"Crypto": 1.0}, "holdings": {},
-        "ter": 0.25, "pe": None, "div_yield": 0.0, "geo": {"Defensive": 1.0}, "currency": "USD",
+        "ter": 0.25, "pe": None, "div_yield": 0.0, "geo": {"Defensive": 1.0}, "currency": "Крипто (USD)",
     },
 }
 
@@ -391,6 +467,63 @@ def _map_country_to_geo(country: str | None, ticker: str) -> str:
     return "Developed"
 
 
+def _classify_unknown_etf(name: str, base_currency: str) -> dict:
+    """Автоматически определяет класс, регион и валютную экспозицию незнакомого ETF по названию."""
+    u = (name or "").upper()
+
+    if "SILVER" in u:
+        return {
+            "broad": True, "defensive": True, "sectors": {"Gold / Commodities": 1.0},
+            "tech_weight": 0.0, "proxy": "XLP", "geo": {"Defensive": 1.0}, "currency": f"Серебро ({base_currency})",
+        }
+    if "GOLD" in u:
+        return {
+            "broad": True, "defensive": True, "sectors": {"Gold / Commodities": 1.0},
+            "tech_weight": 0.0, "proxy": "XLP", "geo": {"Defensive": 1.0}, "currency": f"Золото ({base_currency})",
+        }
+    if any(k in u for k in ("PLATINUM", "PALLADIUM", "PRECIOUS", "COMMODIT", "OIL", "CRUDE", "URANIUM", "COPPER", "METAL")):
+        return {
+            "broad": False, "defensive": True, "sectors": {"Gold / Commodities": 1.0},
+            "tech_weight": 0.0, "proxy": "XLE", "geo": {"Defensive": 1.0}, "currency": f"Сырьё ({base_currency})",
+        }
+    if any(k in u for k in ("BITCOIN", "ETHEREUM", "CRYPTO", "SOLANA", "BTC", "ETH")):
+        return {
+            "broad": False, "defensive": False, "sectors": {"Crypto": 1.0},
+            "tech_weight": 0.0, "proxy": "QQQ", "geo": {"Defensive": 1.0}, "currency": f"Крипто ({base_currency})",
+        }
+    if any(k in u for k in ("TREASURY", "BOND", "FIXED INCOME", "AGGREGATE", "T-BILL", "CORPORATE DEBT", "TIPS")):
+        return {
+            "broad": True, "defensive": True, "sectors": {"Bonds": 1.0},
+            "tech_weight": 0.0, "proxy": "SPY", "geo": {"US": 1.0}, "currency": f"Облигации ({base_currency})",
+        }
+    if any(k in u for k in ("WORLD", "GLOBAL", "ALL-WORLD", "ACWI")):
+        return {
+            "broad": True, "defensive": False, "sectors": WORLD_SECTORS,
+            "tech_weight": WORLD_SECTORS.get("Technology", 0.25), "proxy": "SPY",
+            "geo": {"US": 0.63, "Developed": 0.27, "EM": 0.10}, "currency": f"Мультивалюта (листинг {base_currency})",
+        }
+    if any(k in u for k in ("EMERGING", "CHINA", "INDIA", "BRAZIL")):
+        return {
+            "broad": True, "defensive": False, "sectors": WORLD_SECTORS,
+            "tech_weight": 0.20, "proxy": "SPY",
+            "geo": {"EM": 1.0}, "currency": f"Мультивалюта (листинг {base_currency})",
+        }
+    if any(k in u for k in ("EX-US", "EAFE", "DEVELOPED", "EUROPE", "JAPAN", "INTERNATIONAL")):
+        return {
+            "broad": True, "defensive": False, "sectors": WORLD_SECTORS,
+            "tech_weight": 0.18, "proxy": "SPY",
+            "geo": {"Developed": 1.0}, "currency": f"Мультивалюта (листинг {base_currency})",
+        }
+
+    broad = any(k in u for k in ("S&P", "TOTAL", "RUSSELL", "DOW"))
+    sectors = SP500_SECTORS if broad else {"Other": 1.0}
+    return {
+        "broad": broad, "defensive": False, "sectors": sectors,
+        "tech_weight": sectors.get("Technology", 0.25), "proxy": "SPY",
+        "geo": {"US": 1.0}, "currency": base_currency,
+    }
+
+
 def _fetch_search_meta_fallback(ticker: str) -> dict:
     """Резервный запрос метаданных через поиск Yahoo (работает без crumb)."""
     try:
@@ -501,6 +634,7 @@ def get_asset_meta(ticker: str) -> dict:
         info = KNOWN_ETFS[t]
         sectors = info["sectors"]
         return {
+            "meta_v": META_SCHEMA_VERSION,
             "ticker": t,
             "name": info["name"],
             "is_etf": True,
@@ -522,6 +656,7 @@ def get_asset_meta(ticker: str) -> dict:
     if t in KNOWN_STOCKS:
         name, sector_en, mcap_b, pe_v, div_v, geo_code = KNOWN_STOCKS[t]
         return {
+            "meta_v": META_SCHEMA_VERSION,
             "ticker": t,
             "name": name,
             "is_etf": False,
@@ -553,7 +688,8 @@ def get_asset_meta(ticker: str) -> dict:
         upd, meta_json = row
         parsed_meta = json.loads(meta_json)
         is_valid = (
-            "sectors" in parsed_meta
+            parsed_meta.get("meta_v") == META_SCHEMA_VERSION
+            and "sectors" in parsed_meta
             and "market_cap_b" in parsed_meta
             and "geo" in parsed_meta
             and "div_yield" in parsed_meta
@@ -618,30 +754,36 @@ def get_asset_meta(ticker: str) -> dict:
         except Exception:
             ter_val = 0.25
 
-    geo_code = _map_country_to_geo(info.get("country"), t)
-    currency_lbl = str(info.get("currency") or "USD").upper()
-    if geo_code == "KZ":
-        currency_lbl = "USD (выручка KZT)"
+    base_curr = str(info.get("currency") or "USD").upper()
 
     if is_etf:
-        broad = any(k in name.upper() for k in ("S&P", "WORLD", "TOTAL", "ALL-WORLD", "GLOBAL"))
-        sectors = SP500_SECTORS if broad else {"Other": 1.0}
-        tech_weight = sectors.get("Technology", 0.25)
-        proxy = "SPY"
-        geo_map = {"US": 0.63, "Developed": 0.27, "EM": 0.10} if ("WORLD" in name.upper() or "GLOBAL" in name.upper()) else {"US": 1.0}
+        etf_cls = _classify_unknown_etf(name, base_curr)
+        broad = etf_cls["broad"]
+        defensive = etf_cls["defensive"]
+        sectors = etf_cls["sectors"]
+        tech_weight = etf_cls["tech_weight"]
+        proxy = etf_cls["proxy"]
+        geo_map = etf_cls["geo"]
+        currency_lbl = etf_cls["currency"]
+        if defensive or "Crypto" in sectors:
+            pe_val = None
     else:
+        geo_code = _map_country_to_geo(info.get("country"), t)
         broad = False
+        defensive = False
         sectors = {sector_en: 1.0}
         tech_weight = 1.0 if sector_en == "Technology" else 0.0
         proxy = SECTOR_PROXIES.get(sector_en, "SPY")
         geo_map = {geo_code: 1.0}
+        currency_lbl = "USD (выручка KZT)" if geo_code == "KZ" else base_curr
 
     meta = {
+        "meta_v": META_SCHEMA_VERSION,
         "ticker": t,
         "name": name,
         "is_etf": is_etf,
         "broad": broad,
-        "defensive": False,
+        "defensive": defensive,
         "market_cap_b": market_cap_b,
         "sector_en": sector_en,
         "sectors": sectors,
@@ -777,7 +919,7 @@ def calc_annual_returns(port_ret: pd.Series, bench_ret: pd.Series) -> list[dict]
 
 
 def calc_correlation_pairs(asset_rets: pd.DataFrame, tickers: list[str], weights: np.ndarray) -> dict:
-    """Находит пары-двойники (высокая корреляция), защитники (низкая корреляция) и эффективное число активов."""
+    """Находит пары-двойники (высокая корреляция), слабо связанные пары (низкая корреляция) и эффективное число активов."""
     n = len(tickers)
     if n < 2:
         return {
@@ -789,7 +931,6 @@ def calc_correlation_pairs(asset_rets: pd.DataFrame, tickers: list[str], weights
 
     corr_df = asset_rets[tickers].corr().fillna(0.0)
     corr_mat = corr_df.values
-    # Эффективное число независимых ставок с учётом весов и корреляции: 1 / (w^T * R * w)
     denom = float(weights.T @ corr_mat @ weights)
     eff_n = round(float(np.clip(1.0 / denom, 1.0, float(n))), 1) if denom > 0 else 1.0
 
@@ -828,7 +969,6 @@ def calc_composition_xray(
     port_cagr: float,
 ) -> dict:
     """Считает скрытые пересечения ETF, сквозной P/E, дивдоходность, географию, валюту и комиссию TER."""
-    # 1. Скрытые пересечения ETF (топ-6 реальных компаний)
     direct_map: dict[str, float] = {}
     etf_map: dict[str, float] = {}
 
@@ -860,7 +1000,6 @@ def calc_composition_xray(
     top_holdings.sort(key=lambda x: x["total_pct"], reverse=True)
     top_holdings = top_holdings[:6]
 
-    # 2. Сквозной P/E (гармоническое среднее по весам — стандарт индексных провайдеров)
     pe_w_sum = 0.0
     inv_pe_sum = 0.0
     for i, t in enumerate(tickers):
@@ -871,7 +1010,6 @@ def calc_composition_xray(
             inv_pe_sum += w / pe_v
     portfolio_pe = round(pe_w_sum / inv_pe_sum, 1) if (pe_w_sum >= 0.35 and inv_pe_sum > 0) else None
 
-    # 3. Дивидендная доходность и пассивный доход на $10 000
     div_yield_pct = 0.0
     for i, t in enumerate(tickers):
         div_yield_pct += float(weights[i]) * float(metas[t].get("div_yield") or 0.0)
@@ -879,7 +1017,6 @@ def calc_composition_xray(
     annual_div_10k = int(round(10000.0 * (div_yield_pct / 100.0), 0))
     monthly_div_10k = round(annual_div_10k / 12.0, 1)
 
-    # 4. Комиссия портфеля (TER) и потери за 10 лет на $10 000
     ter_pct = 0.0
     etf_weight_pct = 0.0
     for i, t in enumerate(tickers):
@@ -894,7 +1031,6 @@ def calc_composition_xray(
     val_net_10y = 10000.0 * ((1 + base_r - ter_pct / 100.0) ** 10)
     fee_drag_10y_10k = int(round(max(0.0, val_gross_10y - val_net_10y)))
 
-    # 5. География и валютный срез
     geo_totals: dict[str, float] = {}
     curr_totals: dict[str, float] = {}
     for i, t in enumerate(tickers):
@@ -905,12 +1041,6 @@ def calc_composition_xray(
             geo_totals[g_lbl] = geo_totals.get(g_lbl, 0.0) + w_pct * g_share
 
         c_lbl = m.get("currency") or "USD"
-        if m.get("defensive") and "GLD" in t:
-            c_lbl = "Золото (USD)"
-        elif m["sectors"].get("Crypto"):
-            c_lbl = "Крипто (USD)"
-        elif m["is_etf"] and m.get("geo", {}).get("Developed", 0) >= 0.2:
-            c_lbl = "Мультивалюта (листинг USD)"
         curr_totals[c_lbl] = curr_totals.get(c_lbl, 0.0) + w_pct
 
     geography = {k: round(v, 1) for k, v in sorted(geo_totals.items(), key=lambda x: x[1], reverse=True) if v >= 0.5}
@@ -1098,7 +1228,6 @@ def _analyze_portfolio_core(positions: list[dict], risk_free_rate: float = 0.04)
     if not positions:
         raise ValueError("Портфель пуст.")
 
-    # Схлопываем дубликаты тикеров, если пользователь добавил один и тот же дважды
     merged: dict[str, float] = {}
     for p in positions:
         sym = p["ticker"].strip().upper()
@@ -1190,7 +1319,6 @@ def _analyze_portfolio_core(positions: list[dict], risk_free_rate: float = 0.04)
         })
     positions_table.sort(key=lambda x: x["risk_contrib_pct"], reverse=True)
 
-    # Сквозная (look-through) структура по секторам
     lookthrough_sectors: dict[str, float] = {}
     direct_tech_pct = 0.0
     etf_tech_pct = 0.0
@@ -1215,7 +1343,6 @@ def _analyze_portfolio_core(positions: list[dict], risk_free_rate: float = 0.04)
 
     composition = calc_composition_xray(tickers, weights, metas, port_cagr)
 
-    # Умный анализ концентрации
     broad_etf_weight = float(sum(weights[i] for i, t in enumerate(tickers) if metas[t]["broad"]) * 100)
     single_stocks = [
         (t, float(weights[i] * 100)) for i, t in enumerate(tickers) if not metas[t]["is_etf"]
@@ -1251,7 +1378,6 @@ def _analyze_portfolio_core(positions: list[dict], risk_free_rate: float = 0.04)
             f"({top_risk_pos['risk_contrib_pct']:.1f}% общего риска)."
         )
 
-    # Текст про сквозную долю технологий
     tech_detail = f"({direct_tech_pct:.1f}% напрямую + {etf_tech_pct:.1f}% внутри ETF)" if etf_tech_pct > 0.5 and direct_tech_pct > 0.5 else ""
     if effective_tech_pct >= 48:
         tech_text = (
@@ -1275,7 +1401,6 @@ def _analyze_portfolio_core(positions: list[dict], risk_free_rate: float = 0.04)
             f"Такой перекос в сторону традиционной экономики защищает при коррекции техгигантов, но может отставать на бычьем рынке."
         )
 
-    # Стресс-тест по историческим кризисам
     crisis_results = []
     for c in CRISES:
         window = prices_full.loc[c["start"]:c["end"]]
@@ -1309,7 +1434,6 @@ def _analyze_portfolio_core(positions: list[dict], risk_free_rate: float = 0.04)
             "used_proxy": used_proxy,
         })
 
-    # Реакция на рынок + Capture Ratio
     drop_10 = round(port_beta * 10, 1)
     if port_beta > 1.15:
         beta_text = (

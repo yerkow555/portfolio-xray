@@ -297,6 +297,7 @@
     .pair-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
     .pair-badge.warn { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
     .pair-badge.safe { background: rgba(34, 197, 94, 0.16); color: var(--green); }
+    .pair-badge.cyan { background: rgba(56, 189, 248, 0.16); color: var(--cyan); }
 
     .hold-row { padding: 8px 0; border-bottom: 1px solid var(--border); }
     .hold-row:last-child { border-bottom: none; padding-bottom: 0; }
@@ -631,7 +632,7 @@
 
       <!-- 2. РИСКИ -->
       <div id="tab-risks" class="tab-panel">
-        <div class="section-head" style="margin-top:4px;"><div class="section-label">Двойники и Защитники (Корреляция)</div><button class="help-dot" onclick="openGuide('twins')">?</button></div>
+        <div class="section-head" style="margin-top:4px;"><div class="section-label">Двойники и Диверсификация (Корреляция)</div><button class="help-dot" onclick="openGuide('twins')">?</button></div>
         <div class="card" id="corrBox"></div>
 
         <div class="section-head"><div class="section-label">Стресс-тест по кризисам</div></div>
@@ -761,14 +762,14 @@
       { id: "mdd", title: "Макс. просадка (Max Drawdown)", text: "Самое глубокое падение от локального пика до дна за последние 5 лет.", ex: "-28% значит, что каждые $10 000 временно превращались в $7 200." },
       { id: "recovery", title: "Время восстановления (Time to Recovery)", text: "Сколько месяцев портфель находился «под водой» от пика макс. просадки до полного возврата в ноль.", ex: "Помогает понять, хватит ли терпения пересидеть затяжной кризис без панических продаж." },
       { id: "eff_n", title: "Эффективное число активов", text: "Сколько реально независимых ставок в вашем портфеле с учётом весов и корреляции.", ex: "Если в портфеле 7 бумаг, но 5 из них — техгиганты США, он ведёт себя как 2–3 актива." },
-      { id: "twins", title: "Двойники и Защитники (Корреляция)", text: "Пары с корреляцией > 0.72 двигаются почти синхронно (мнимая диверсификация). Пары с корреляцией < 0.30 реально гасят колебания друг друга.", ex: "Например, VOO + QQQ — почти двойники, а VOO + GLD (золото) — реальная пара-стабилизатор." },
+      { id: "twins", title: "Двойники и Диверсификация (Корреляция)", text: "Пары с корреляцией ≥ 0.72 двигаются почти синхронно (мнимая диверсификация). Пары с корреляцией около 0 живут своей жизнью и сглаживают колебания, а ниже 0 — часто идут в противофазе.", ex: "Например, WMT ↔ NVDA (0.07) — независимые бизнесы, а VOO ↔ TLT (-0.20) — противофаза." },
       { id: "capture", title: "Upside / Downside Capture", text: "Сколько % от роста S&P 500 портфель забирал в плюсовые месяцы и сколько % от падений ловил в минусовые.", ex: "Идеал: Upside > 100%, Downside < 100%." },
       { id: "corr", title: "Корреляция с S&P 500", text: "Насколько синхронно портфель двигается с рынком США (от -1.0 до +1.0).", ex: "0.90+ — почти копия ритма рынка США; ниже 0.75 — есть заметные защитные активы." },
       { id: "risk_contrib", title: "Вклад в риск (Risk Contribution)", text: "Доля в деньгах и доля в риске — разные вещи. Волатильная акция на 15% веса может создавать 35–40% всех колебаний портфеля.", ex: "Если вклад в риск сильно выше веса, именно эта бумага диктует настроение портфеля." },
       { id: "overlap", title: "Скрытое пересечение ETF", text: "Если вы держите VOO и отдельно покупаете NVDA или AAPL, доли складываются — реальная ставка на одну компанию оказывается выше, чем кажется.", ex: "45% в VOO + 20% в NVDA дают ~23% реального веса в одной только NVIDIA." },
       { id: "comp_metrics", title: "Сквозной P/E, Дивиденды и Комиссия (TER)", text: "P/E показывает, насколько дорог ваш портфель к рынку (~25x у S&P 500). TER — годовая комиссия ETF-фондов, которая каждый год тихо списывается из доходности.", ex: "TER до 0.15% — отлично. Аккумулирующие фонды (VWRA.L, CSPX.L) реинвестируют дивиденды внутри себя (дивдоходность на счёт = 0%)." },
       { id: "sectors", title: "Сквозные сектора (Look-Through)", text: "Мы заглядываем внутрь популярных ETF (в VOO уже ~32% технологий) и суммируем их с отдельными акциями.", ex: "Показывает вашу реальную отраслевую концентрацию." },
-      { id: "dca", title: "Калькулятор пополнений (DCA)", text: "Раскладывает ваш ежемесячный взнос по целевым весам и строит модельный коридор капитала через 5 и 10 лет на базе исторической доходности и волатильности.", ex: "Это математическая симуляция, а не гарантия будущего результата." }
+      { id: "dca", title: "Калькулятор пополнений и коридор (DCA)", text: "Базовая доходность считается по рыночной модели (4% + Бета × 5.5% + поправка на альфу − налог на волатильность). Осторожный и оптимистичный сценарии зависят от реальной волатильности и срока (на 10 годах коридор уже, чем на 5).", ex: "Для сильно волатильных портфелей осторожный сценарий может честно уходить в минус. Это симуляция, не гарантия." }
     ];
 
     function esc(s) {
@@ -1037,7 +1038,7 @@
     }
 
     function fmtCompactMoney(v, curr = "USD") {
-      const n = Number(v) || 0;
+      const n = Math.max(0, Number(v) || 0);
       if (curr === "KZT") {
         if (n >= 1e6) return (n / 1e6).toFixed(1) + " млн ₸";
         if (n >= 1e3) return Math.round(n / 1e3) + " тыс ₸";
@@ -1178,7 +1179,7 @@
       const n = years * 12;
       if (Math.abs(r) < 1e-6) return startAmt + monthlyAmt * n;
       const f = Math.pow(1 + r, n);
-      return startAmt * f + monthlyAmt * ((f - 1) / r);
+      return Math.max(0, startAmt * f + monthlyAmt * ((f - 1) / r));
     }
 
     function renderDcaCalc() {
@@ -1197,18 +1198,24 @@
         `;
       }).join("");
 
-      const histCagr = (lastResult.metrics.cagr_pct || 10) / 100;
-      const histVol = (lastResult.metrics.volatility_pct || 16) / 100;
-      const baseRate = Math.min(0.18, Math.max(0.05, histCagr));
-      const consRate = Math.max(0.02, baseRate - histVol * 0.35);
-      const optRate = Math.min(0.24, baseRate + histVol * 0.25);
+      // Рыночная модель + поправка на альфу и налог на волатильность (-vol^2 / 2)
+      const beta = Number(lastResult.metrics.beta) || 1.0;
+      const vol = Math.max(0.05, (Number(lastResult.metrics.volatility_pct) || 16) / 100);
+      const alpha = (Number(lastResult.metrics.alpha_pct) || 0) / 100;
+      const alphaAdj = Math.max(-0.04, Math.min(0.04, alpha * 0.20));
+      const baseRate = Math.max(-0.05, Math.min(0.16, 0.04 + beta * 0.055 + alphaAdj - 0.5 * vol * vol));
 
-      const fv5c = futureValue(start, monthly, consRate, 5);
-      const fv5b = futureValue(start, monthly, baseRate, 5);
-      const fv5o = futureValue(start, monthly, optRate, 5);
-      const fv10c = futureValue(start, monthly, consRate, 10);
-      const fv10b = futureValue(start, monthly, baseRate, 10);
-      const fv10o = futureValue(start, monthly, optRate, 10);
+      const spread5 = vol / Math.sqrt(5);
+      const spread10 = vol / Math.sqrt(10);
+
+      const cons5 = Math.max(-0.35, baseRate - spread5);
+      const opt5 = Math.min(0.35, baseRate + spread5);
+      const cons10 = Math.max(-0.25, baseRate - spread10);
+      const opt10 = Math.min(0.30, baseRate + spread10);
+
+      const fmtRate = r => `${r > 0 ? "+" : ""}${(r * 100).toFixed(1)}% / год`;
+      const consCls = r => r < 0 ? "c-red" : "c-amber";
+
       const contributed5 = start + monthly * 60;
       const contributed10 = start + monthly * 120;
 
@@ -1219,18 +1226,18 @@
         <div class="proj-grid">
           <div class="proj-cell">
             <div class="proj-k">Осторожный</div>
-            <div class="proj-v c-amber">${esc(fmtCompactMoney(fv5c, dcaCurrency))}</div>
-            <div class="proj-s">${(consRate * 100).toFixed(1)}% / год</div>
+            <div class="proj-v ${consCls(cons5)}">${esc(fmtCompactMoney(futureValue(start, monthly, cons5, 5), dcaCurrency))}</div>
+            <div class="proj-s">${esc(fmtRate(cons5))}</div>
           </div>
           <div class="proj-cell mid">
             <div class="proj-k">Базовый</div>
-            <div class="proj-v c-cyan">${esc(fmtCompactMoney(fv5b, dcaCurrency))}</div>
-            <div class="proj-s">${(baseRate * 100).toFixed(1)}% / год</div>
+            <div class="proj-v c-cyan">${esc(fmtCompactMoney(futureValue(start, monthly, baseRate, 5), dcaCurrency))}</div>
+            <div class="proj-s">${esc(fmtRate(baseRate))}</div>
           </div>
           <div class="proj-cell">
             <div class="proj-k">Оптимист.</div>
-            <div class="proj-v c-green">${esc(fmtCompactMoney(fv5o, dcaCurrency))}</div>
-            <div class="proj-s">${(optRate * 100).toFixed(1)}% / год</div>
+            <div class="proj-v c-green">${esc(fmtCompactMoney(futureValue(start, monthly, opt5, 5), dcaCurrency))}</div>
+            <div class="proj-s">${esc(fmtRate(opt5))}</div>
           </div>
         </div>
 
@@ -1240,18 +1247,18 @@
         <div class="proj-grid">
           <div class="proj-cell">
             <div class="proj-k">Осторожный</div>
-            <div class="proj-v c-amber">${esc(fmtCompactMoney(fv10c, dcaCurrency))}</div>
-            <div class="proj-s">${(consRate * 100).toFixed(1)}% / год</div>
+            <div class="proj-v ${consCls(cons10)}">${esc(fmtCompactMoney(futureValue(start, monthly, cons10, 10), dcaCurrency))}</div>
+            <div class="proj-s">${esc(fmtRate(cons10))}</div>
           </div>
           <div class="proj-cell mid">
             <div class="proj-k">Базовый</div>
-            <div class="proj-v c-cyan">${esc(fmtCompactMoney(fv10b, dcaCurrency))}</div>
-            <div class="proj-s">${(baseRate * 100).toFixed(1)}% / год</div>
+            <div class="proj-v c-cyan">${esc(fmtCompactMoney(futureValue(start, monthly, baseRate, 10), dcaCurrency))}</div>
+            <div class="proj-s">${esc(fmtRate(baseRate))}</div>
           </div>
           <div class="proj-cell">
             <div class="proj-k">Оптимист.</div>
-            <div class="proj-v c-green">${esc(fmtCompactMoney(fv10o, dcaCurrency))}</div>
-            <div class="proj-s">${(optRate * 100).toFixed(1)}% / год</div>
+            <div class="proj-v c-green">${esc(fmtCompactMoney(futureValue(start, monthly, opt10, 10), dcaCurrency))}</div>
+            <div class="proj-s">${esc(fmtRate(opt10))}</div>
           </div>
         </div>
       `;
@@ -1357,7 +1364,7 @@
       document.getElementById("txtTech").textContent = ex.tech_breadth;
       document.getElementById("verdictBox").textContent = ex.verdict;
 
-      // 2. Риски — Корреляции (Двойники и Защитники)
+      // 2. Риски — Корреляции (Двойники и Слабо связанные пары)
       let corrHtml = `
         <div style="font-size:12.5px;margin-bottom:10px;color:var(--muted);">
           В портфеле <strong style="color:var(--text)">${corr.actual_n}</strong> бумаг, но по весам и корреляции он ведёт себя как
@@ -1376,14 +1383,22 @@
         corrHtml += `<div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Явных двойников не обнаружено — бумаги дополняют друг друга.</div>`;
       }
 
-      corrHtml += `<div style="font-size:11px;font-weight:700;color:var(--green);text-transform:uppercase;margin:10px 0 6px;">Реальные защитники (корр. ≤ 0.30)</div>`;
+      corrHtml += `
+        <div style="font-size:11px;font-weight:700;color:var(--green);text-transform:uppercase;margin:12px 0 3px;">Слабо связаны (реальная диверсификация, корр. ≤ 0.30)</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:7px;">Около 0 — активы живут своей жизнью и сглаживают колебания; ниже 0 — часто идут в противофазе.</div>
+      `;
       if (corr.defenders && corr.defenders.length) {
-        corrHtml += corr.defenders.map(x => `
-          <div class="pair-row">
-            <span><strong>${esc(x.a)}</strong> ↔ <strong>${esc(x.b)}</strong></span>
-            <span class="pair-badge safe">корр. ${x.corr.toFixed(2)}</span>
-          </div>
-        `).join("");
+        corrHtml += corr.defenders.map(x => {
+          const isNeg = x.corr < 0;
+          const badgeCls = isNeg ? "safe" : "cyan";
+          const badgeTxt = isNeg ? `противофаза (${x.corr.toFixed(2)})` : `независимы (${x.corr.toFixed(2)})`;
+          return `
+            <div class="pair-row">
+              <span><strong>${esc(x.a)}</strong> ↔ <strong>${esc(x.b)}</strong></span>
+              <span class="pair-badge ${badgeCls}">${esc(badgeTxt)}</span>
+            </div>
+          `;
+        }).join("");
       } else {
         corrHtml += `<div style="font-size:12px;color:var(--muted);">Низкокоррелированных пар нет — активы склонны падать вместе.</div>`;
       }
