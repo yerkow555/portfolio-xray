@@ -284,6 +284,15 @@
       font-size: 12px; font-weight: 800; cursor: pointer; line-height: 1.25;
     }
     .btn-opt:hover { background: rgba(20, 184, 166, 0.2); }
+    .btn-share-card {
+      width: 100%;
+      background: linear-gradient(105deg, #0a3441 0%, #0f5666 100%);
+      border: 1px solid rgba(231, 188, 85, 0.45);
+      color: #fef08a; border-radius: 12px; padding: 10px 12px;
+      font-size: 12.5px; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-share-card:hover { filter: brightness(1.08); }
 
     .compare-card {
       background: var(--card); border: 1px solid var(--border-strong);
@@ -326,7 +335,6 @@
     .cmp-v { font-size: 13px; font-weight: 700; margin-top: 2px; }
     .cmp-d { font-size: 11px; font-weight: 700; margin-top: 1px; }
 
-    /* Паспорт здоровья + Радар */
     .health-card {
       background: var(--card); border: 1px solid var(--border);
       border-radius: 16px; padding: 14px; margin-bottom: 12px;
@@ -358,7 +366,6 @@
     .ha-lbl { font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ha-val { font-size: 12.5px; font-weight: 800; margin-top: 1px; }
 
-    /* Style Box 3x3 */
     .sb-head-row {
       display: flex; justify-content: space-between; align-items: center;
       margin-bottom: 10px; gap: 8px; font-size: 12px;
@@ -513,9 +520,9 @@
     .verdict-card { background: linear-gradient(145deg, #102432, #0d3a49); color: #f0f9ff; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 16px; padding: 15px; font-size: 14px; }
     .disclaimer-box { margin-top: 18px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 11px 13px; font-size: 11.5px; color: var(--muted); line-height: 1.5; text-align: center; }
 
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.68); display: none; align-items: flex-end; justify-content: center; z-index: 100; padding: 12px; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); display: none; align-items: flex-end; justify-content: center; z-index: 100; padding: 12px; }
     .modal-backdrop.open { display: flex; }
-    .modal-sheet { width: 100%; max-width: 460px; max-height: 84vh; background: var(--card); border: 1px solid var(--border-strong); border-radius: 20px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
+    .modal-sheet { width: 100%; max-width: 460px; max-height: 88vh; background: var(--card); border: 1px solid var(--border-strong); border-radius: 20px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
     .modal-header { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .modal-title { font-size: 15.5px; font-weight: 800; }
     .modal-close { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); width: 30px; height: 30px; border-radius: 50%; font-size: 18px; cursor: pointer; }
@@ -526,6 +533,37 @@
     .g-title { font-size: 14px; font-weight: 800; color: var(--cyan); margin-bottom: 5px; }
     .g-text { font-size: 13px; color: var(--text); margin-bottom: 7px; }
     .g-ex { font-size: 12px; color: var(--muted); padding-top: 6px; border-top: 1px dashed var(--border); }
+
+    /* Модалка шеринга карточки */
+    .share-preview-wrap {
+      width: 100%; max-width: 310px; margin: 0 auto 10px;
+      border-radius: 16px; overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: #071921;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .share-preview-img { width: 100%; height: auto; display: block; }
+    .share-hint {
+      font-size: 11.5px; color: var(--muted); text-align: center;
+      margin-bottom: 12px; line-height: 1.4;
+    }
+    .share-actions { display: flex; flex-direction: column; gap: 8px; }
+    .share-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-share-primary {
+      width: 100%; background: linear-gradient(120deg, #0ea5e9, #14b8a6);
+      border: none; border-radius: 12px; padding: 12px 14px;
+      color: #03151a; font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .btn-share-sec {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); border-radius: 12px; padding: 10px 10px;
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .btn-share-sec:hover { border-color: var(--cyan); color: var(--cyan); }
+    .share-status {
+      font-size: 12px; text-align: center; margin-top: 8px; min-height: 16px;
+      color: var(--green); font-weight: 600;
+    }
   </style>
 </head>
 <body>
@@ -667,7 +705,7 @@
   <div class="container" id="appShell" style="display:none;">
     <div class="hero-banner">
       <div class="hero-left">
-        <div class="hero-logo-wrap"><img src="/logo.jpg" alt="От тенге к миллионам" /></div>
+        <div class="hero-logo-wrap"><img id="brandLogoImg" src="/logo.jpg" alt="От тенге к миллионам" /></div>
         <div>
           <div class="hero-title">Анализ портфеля</div>
           <div class="hero-sub">для канала <span>«От тенге к миллионам»</span></div>
@@ -742,6 +780,7 @@
           <button id="pinBtn" class="btn-pin" onclick="pinBaseline()">📌 Зафиксировать «Было»</button>
           <button id="optToggleBtn" class="btn-opt" onclick="toggleOptBox()" style="display:none;">⚡ Max Sharpe</button>
         </div>
+        <button type="button" class="btn-share-card" onclick="openShareCard()">📤 Поделиться карточкой портфеля</button>
       </div>
 
       <div id="optBox" class="opt-card" style="display:none;"></div>
@@ -940,6 +979,29 @@
     </div>
   </div>
 
+  <!-- Модалка карточки портфеля для шеринга -->
+  <div id="shareModal" class="modal-backdrop" onclick="if(event.target===this) closeShareCard()">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">Карточка портфеля</div>
+        <button class="modal-close" onclick="closeShareCard()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="share-preview-wrap">
+          <img id="sharePreviewImg" class="share-preview-img" alt="Карточка портфеля" />
+        </div>
+        <div class="share-hint">Суммы в деньгах скрыты — показаны только доли в %. Можно также зажать картинку пальцем, чтобы сохранить в галерею.</div>
+        <div class="share-actions">
+          <button type="button" class="btn-share-primary" id="shareNativeBtn" onclick="shareCardNative()">📤 Поделиться в Telegram / соцсети</button>
+          <div class="share-row-2">
+            <button type="button" class="btn-share-sec" onclick="downloadShareCard()">💾 Скачать PNG</button>
+            <button type="button" class="btn-share-sec" onclick="copyShareText()">📋 Копировать текст</button>
+          </div>
+        </div>
+        <div id="shareStatus" class="share-status"></div>
+      </div>
+    </div>
+  </div>
   <script>
     const STORAGE_KEY = "xray_portfolio_v1";
 
@@ -1110,6 +1172,8 @@
     let baseline = null;
     let optBoxOpen = false;
     let dcaCurrency = "USD";
+    let shareCardBlob = null;
+    let shareCardDataUrl = "";
 
     const saveStateEl = document.getElementById("saveState");
 
@@ -1529,7 +1593,6 @@
       if (!lastResult || !lastResult.optimization) return;
       const opt = lastResult.optimization;
 
-      // Фиксируем текущий портфель как «Было», чтобы сразу увидеть дельту
       baseline = {
         metrics: { ...lastResult.metrics },
         label: lastPortfolioLabel,
@@ -1546,6 +1609,437 @@
       optBoxOpen = false;
       renderOptBox();
       runAnalysis(false);
+    }
+
+    /* === ГЕНЕРАТОР БРЕНДОВОЙ КАРТОЧКИ ПОРТФЕЛЯ (CANVAS 1080×1350) === */
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    }
+
+    function drawWrappedText(ctx, text, x, y, maxW, lineH, maxLines = 2) {
+      const words = String(text || "").split(/\s+/);
+      let line = "";
+      let lineCount = 0;
+      for (let i = 0; i < words.length; i++) {
+        const test = line ? line + " " + words[i] : words[i];
+        if (ctx.measureText(test).width > maxW && line) {
+          lineCount++;
+          if (lineCount >= maxLines) {
+            ctx.fillText(line.slice(0, -1) + "…", x, y);
+            return;
+          }
+          ctx.fillText(line, x, y);
+          line = words[i];
+          y += lineH;
+        } else {
+          line = test;
+        }
+      }
+      if (line) ctx.fillText(line, x, y);
+    }
+
+    function generateShareCardCanvas(data) {
+      const W = 1080, H = 1350;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      const m = data.metrics;
+      const hp = data.health_passport || { score: 0, archetype: "Портфель", subtitle: "", axes: [] };
+      const bench = data.benchmark || { label: "S&P 500", short: "S&P 500" };
+      const rec = data.recovery || {};
+      const pLbl = m.period_label || "5л";
+
+      // 1. Фон
+      const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+      bgGrad.addColorStop(0, "#071f28");
+      bgGrad.addColorStop(0.45, "#0a2e3a");
+      bgGrad.addColorStop(1, "#071117");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Мягкое свечение сверху справа
+      const glow = ctx.createRadialGradient(W * 0.85, 140, 40, W * 0.85, 140, 520);
+      glow.addColorStop(0, "rgba(56, 189, 248, 0.22)");
+      glow.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+
+      // 2. Шапка: логотип + бренд + эталон
+      const logoX = 112, logoY = 122, logoR = 52;
+      const logoImg = document.getElementById("brandLogoImg");
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(logoX, logoY, logoR, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.fillStyle = "#0a2e38";
+      ctx.fill();
+      if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
+        ctx.clip();
+        ctx.drawImage(logoImg, logoX - logoR * 1.07, logoY - logoR * 1.07, logoR * 2.14, logoR * 2.14);
+      } else {
+        ctx.fillStyle = "#f5c04a";
+        ctx.font = "800 50px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("₸", logoX, logoY + 3);
+      }
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(logoX, logoY, logoR + 2, 0, Math.PI * 2);
+      ctx.strokeStyle = "#e7bc55";
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 42px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("РЕНТГЕН ПОРТФЕЛЯ", 190, 115);
+
+      ctx.fillStyle = "#f5c04a";
+      ctx.font = "700 25px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("«От тенге к миллионам»", 190, 154);
+
+      // Плашка эталона и периода справа
+      const badgeTxt = `vs ${bench.short} · ${pLbl}`;
+      ctx.font = "700 22px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      const bw = ctx.measureText(badgeTxt).width + 38;
+      drawRoundRect(ctx, W - 60 - bw, 94, bw, 48, 24);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#bae6fd";
+      ctx.textAlign = "center";
+      ctx.fillText(badgeTxt, W - 60 - bw / 2, 126);
+
+      // 3. Паспорт здоровья + мини-радар
+      drawRoundRect(ctx, 60, 215, W - 120, 325, 28);
+      ctx.fillStyle = "rgba(11, 27, 36, 0.84)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.30)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "800 20px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("ПАСПОРТ ЗДОРОВЬЯ", 100, 268);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 40px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText(hp.archetype || "Портфель", 100, 325);
+
+      // Балл здоровья
+      const scoreColor = hp.score >= 75 ? "#22c55e" : (hp.score >= 55 ? "#38bdf8" : "#f59e0b");
+      drawRoundRect(ctx, 100, 352, 260, 56, 14);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
+      ctx.fill();
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "700 22px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("Индекс:", 122, 388);
+      ctx.fillStyle = scoreColor;
+      ctx.font = "900 30px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText(`${hp.score} / 100`, 220, 390);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "500 23px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      drawWrappedText(ctx, hp.subtitle || "", 100, 452, 520, 32, 2);
+
+      // Мини-радар справа
+      if (hp.axes && hp.axes.length === 5) {
+        const rcx = 825, rcy = 385, rRad = 96;
+        const n = 5;
+        const rPt = (idx, ratio) => {
+          const ang = -Math.PI / 2 + (idx * 2 * Math.PI) / n;
+          return [rcx + rRad * ratio * Math.cos(ang), rcy + rRad * ratio * Math.sin(ang)];
+        };
+
+        [0.33, 0.66, 1.0].forEach(r => {
+          ctx.beginPath();
+          for (let i = 0; i < n; i++) {
+            const [px, py] = rPt(i, r);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.strokeStyle = r === 1 ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.10)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+
+        for (let i = 0; i < n; i++) {
+          const [px, py] = rPt(i, 1.0);
+          ctx.beginPath();
+          ctx.moveTo(rcx, rcy);
+          ctx.lineTo(px, py);
+          ctx.strokeStyle = "rgba(255,255,255,0.12)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        hp.axes.forEach((a, i) => {
+          const [px, py] = rPt(i, Math.max(0.1, Math.min(1, a.val / 100)));
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.fillStyle = "rgba(56, 189, 248, 0.30)";
+        ctx.fill();
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.font = "700 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.fillStyle = "#94a3b8";
+        hp.axes.forEach((a, i) => {
+          const [lx, ly] = rPt(i, 1.28);
+          ctx.textAlign = lx < rcx - 20 ? "right" : (lx > rcx + 20 ? "left" : "center");
+          ctx.fillText(a.label, lx, ly + 6);
+        });
+      }
+
+      // 4. Сетка 2×2 главных метрик
+      const kpis = [
+        {
+          title: `ДОХОДНОСТЬ (${pLbl} CAGR)`,
+          val: `${m.cagr_pct > 0 ? "+" : ""}${m.cagr_pct}%`,
+          sub: `${bench.short}: ${m.bench_cagr_pct > 0 ? "+" : ""}${m.bench_cagr_pct}% · Альфа ${m.alpha_pct > 0 ? "+" : ""}${m.alpha_pct}%`,
+          color: m.cagr_pct >= 0 ? "#22c55e" : "#ef4444",
+        },
+        {
+          title: `БЕТА К ${bench.short.toUpperCase()}`,
+          val: m.beta.toFixed(2),
+          sub: `Корреляция: ${m.correlation.toFixed(2)} · Волат.: ${m.volatility_pct}%`,
+          color: m.beta > 1.15 ? "#f59e0b" : (m.beta < 0.85 ? "#22c55e" : "#38bdf8"),
+        },
+        {
+          title: "SHARPE RATIO (КПД)",
+          val: m.sharpe.toFixed(2),
+          sub: `${bench.short}: ${m.bench_sharpe.toFixed(2)} · Sortino: ${m.sortino.toFixed(2)}`,
+          color: "#38bdf8",
+        },
+        {
+          title: `МАКС. ПРОСАДКА (${pLbl})`,
+          val: `${m.max_drawdown_pct}%`,
+          sub: `${bench.short}: ${m.bench_max_drawdown_pct}% · ${rec.months ? `Восст.: ${rec.months} мес.` : "Без просадок"}`,
+          color: "#ef4444",
+        },
+      ];
+
+      const cardW = (W - 120 - 24) / 2;
+      const cardH = 148;
+      kpis.forEach((k, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const x = 60 + col * (cardW + 24);
+        const y = 568 + row * (cardH + 22);
+
+        drawRoundRect(ctx, x, y, cardW, cardH, 22);
+        ctx.fillStyle = "rgba(17, 24, 32, 0.88)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#8b95a5";
+        ctx.font = "700 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.fillText(k.title, x + 28, y + 40);
+
+        ctx.fillStyle = k.color;
+        ctx.font = "900 48px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.fillText(k.val, x + 28, y + 98);
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "600 19px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.fillText(k.sub, x + 28, y + 130);
+      });
+
+      // 5. Состав портфеля в % (без сумм)
+      const compY = 910;
+      drawRoundRect(ctx, 60, compY, W - 120, 315, 26);
+      ctx.fillStyle = "rgba(17, 24, 32, 0.88)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "800 20px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("СОСТАВ ПОРТФЕЛЯ (В %)", 96, compY + 46);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "700 20px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText(`Эфф. активов: ${m.effective_n} из ${m.actual_n}`, W - 96, compY + 46);
+
+      const posSorted = [...data.positions].sort((a, b) => b.weight_pct - a.weight_pct);
+      const topPos = posSorted.slice(0, 5);
+      const barStartX = 300;
+      const barMaxW = 540;
+
+      topPos.forEach((p, idx) => {
+        const ry = compY + 94 + idx * 44;
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "800 24px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.fillText(p.ticker, 96, ry);
+
+        drawRoundRect(ctx, barStartX, ry - 18, barMaxW, 18, 9);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+        ctx.fill();
+
+        const fillW = Math.max(14, (Math.min(100, p.weight_pct) / 100) * barMaxW);
+        drawRoundRect(ctx, barStartX, ry - 18, fillW, 18, 9);
+        const bGrad = ctx.createLinearGradient(barStartX, 0, barStartX + fillW, 0);
+        bGrad.addColorStop(0, p.is_cash ? "#14b8a6" : "#38bdf8");
+        bGrad.addColorStop(1, p.is_cash ? "#22c55e" : "#14b8a6");
+        ctx.fillStyle = bGrad;
+        ctx.fill();
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "800 24px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.fillText(`${p.weight_pct}%`, W - 96, ry);
+      });
+
+      if (posSorted.length > 5) {
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#8b95a5";
+        ctx.font = "600 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.fillText(`+ ещё ${posSorted.length - 5} поз. в портфеле`, W / 2, compY + 302);
+      }
+
+      // 6. Подвал
+      ctx.beginPath();
+      ctx.moveTo(60, 1255);
+      ctx.lineTo(W - 60, 1255);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#8b95a5";
+      ctx.font = "600 20px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("Не является ИИР · Исторические данные", 60, 1298);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#f5c04a";
+      ctx.font = "800 22px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.fillText("Сканер «От тенге к миллионам»", W - 60, 1298);
+
+      return canvas;
+    }
+
+    function buildShareSummaryText() {
+      if (!lastResult) return "";
+      const m = lastResult.metrics;
+      const hp = lastResult.health_passport || {};
+      const bench = lastResult.benchmark || { short: "S&P 500" };
+      const pLbl = m.period_label || "5л";
+      const posSorted = [...lastResult.positions].sort((a, b) => b.weight_pct - a.weight_pct);
+      const compStr = posSorted.map(p => `${p.ticker} ${p.weight_pct}%`).join(" · ");
+
+      return [
+        `📊 Рентген портфеля — «От тенге к миллионам»`,
+        hp.archetype ? `🧬 ${hp.archetype} (Индекс здоровья: ${hp.score}/100)` : "",
+        `📈 ${pLbl} CAGR: ${m.cagr_pct > 0 ? "+" : ""}${m.cagr_pct}% (${bench.short}: ${m.bench_cagr_pct > 0 ? "+" : ""}${m.bench_cagr_pct}%)`,
+        `⚖️ Бета: ${m.beta.toFixed(2)} | Sharpe: ${m.sharpe.toFixed(2)} | Макс. просадка: ${m.max_drawdown_pct}%`,
+        `💼 Состав: ${compStr}`,
+      ].filter(Boolean).join("\n");
+    }
+
+    function setShareStatus(msg, isError = false) {
+      const el = document.getElementById("shareStatus");
+      el.textContent = msg;
+      el.style.color = isError ? "var(--amber)" : "var(--green)";
+    }
+
+    function openShareCard() {
+      if (!lastResult) return;
+      setShareStatus("");
+      shareCardBlob = null;
+      const canvas = generateShareCardCanvas(lastResult);
+      shareCardDataUrl = canvas.toDataURL("image/png");
+      document.getElementById("sharePreviewImg").src = shareCardDataUrl;
+      canvas.toBlob(blob => { shareCardBlob = blob; }, "image/png");
+      document.getElementById("shareModal").classList.add("open");
+    }
+
+    function closeShareCard() {
+      document.getElementById("shareModal").classList.remove("open");
+    }
+
+    async function shareCardNative() {
+      if (!lastResult) return;
+      try {
+        if (shareCardBlob && navigator.share && navigator.canShare) {
+          const file = new File([shareCardBlob], "portfolio-xray.png", { type: "image/png" });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: "Рентген портфеля — От тенге к миллионам",
+              text: buildShareSummaryText(),
+            });
+            setShareStatus("Готово! Карточка отправлена ✓");
+            return;
+          }
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+      downloadShareCard();
+      setShareStatus("Системный шеринг недоступен — скачали PNG (или зажмите картинку выше)", true);
+    }
+
+    function downloadShareCard() {
+      if (!shareCardDataUrl) return;
+      const a = document.createElement("a");
+      a.href = shareCardDataUrl;
+      a.download = "portfolio-xray.png";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setShareStatus("Картинка сохранена (portfolio-xray.png) ✓");
+    }
+
+    async function copyShareText() {
+      const txt = buildShareSummaryText();
+      if (!txt) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(txt);
+          setShareStatus("Сводка скопирована в буфер обмена ✓");
+          return;
+        }
+      } catch (_) {}
+      const ta = document.createElement("textarea");
+      ta.value = txt;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        setShareStatus("Сводка скопирована в буфер обмена ✓");
+      } catch (_) {
+        setShareStatus("Не удалось скопировать текст", true);
+      }
+      document.body.removeChild(ta);
     }
 
     function renderActiveChart(data) {
