@@ -28,7 +28,7 @@ _CALC_SEM = threading.Semaphore(2)
 _PRUNE_LOCK = threading.Lock()
 _last_prune_ts = 0.0
 
-META_SCHEMA_VERSION = 6  # v6: динамические данные Yahoo + Gemini без KNOWN_ETFS/KNOWN_STOCKS и mcap в USD
+META_SCHEMA_VERSION = 7  # v7: добавлен страновой срез geo_countries для векторной карты портфеля
 
 # Склейка разных классов акций одной компании для Look-Through пересечений
 SHARE_CLASS_ALIASES = {
@@ -161,6 +161,134 @@ GEO_RU = {
     "KZ": "Казахстан",
     "Defensive": "Защитные / Сырьё / Крипто",
     "Cash": "Кэш / Ликвидность",
+}
+
+COUNTRY_RU = {
+    "US": "США",
+    "CA": "Канада",
+    "MX": "Мексика",
+    "BR": "Бразилия",
+    "GB": "Великобритания",
+    "IE": "Ирландия",
+    "FR": "Франция",
+    "DE": "Германия",
+    "NL": "Нидерланды",
+    "CH": "Швейцария",
+    "ES": "Испания",
+    "IT": "Италия",
+    "SE": "Швеция",
+    "NO": "Норвегия",
+    "FI": "Финляндия",
+    "DK": "Дания",
+    "BE": "Бельгия",
+    "AT": "Австрия",
+    "PL": "Польша",
+    "TR": "Турция",
+    "KZ": "Казахстан",
+    "CN": "Китай",
+    "HK": "Гонконг",
+    "TW": "Тайвань",
+    "KR": "Юж. Корея",
+    "JP": "Япония",
+    "IN": "Индия",
+    "SG": "Сингапур",
+    "AU": "Австралия",
+    "NZ": "Нов. Зеландия",
+    "SA": "Сауд. Аравия",
+    "AE": "ОАЭ",
+    "IL": "Израиль",
+    "ZA": "ЮАР",
+    "ID": "Индонезия",
+    "TH": "Таиланд",
+    "MY": "Малайзия",
+}
+
+COUNTRY_NAME_TO_ISO = {
+    "united states": "US",
+    "usa": "US",
+    "us": "US",
+    "canada": "CA",
+    "mexico": "MX",
+    "brazil": "BR",
+    "united kingdom": "GB",
+    "uk": "GB",
+    "great britain": "GB",
+    "ireland": "IE",
+    "france": "FR",
+    "germany": "DE",
+    "netherlands": "NL",
+    "switzerland": "CH",
+    "spain": "ES",
+    "italy": "IT",
+    "sweden": "SE",
+    "norway": "NO",
+    "finland": "FI",
+    "denmark": "DK",
+    "belgium": "BE",
+    "austria": "AT",
+    "poland": "PL",
+    "turkey": "TR",
+    "türkiye": "TR",
+    "kazakhstan": "KZ",
+    "china": "CN",
+    "hong kong": "HK",
+    "taiwan": "TW",
+    "south korea": "KR",
+    "korea": "KR",
+    "republic of korea": "KR",
+    "japan": "JP",
+    "india": "IN",
+    "singapore": "SG",
+    "australia": "AU",
+    "new zealand": "NZ",
+    "saudi arabia": "SA",
+    "united arab emirates": "AE",
+    "israel": "IL",
+    "south africa": "ZA",
+    "indonesia": "ID",
+    "thailand": "TH",
+    "malaysia": "MY",
+}
+
+SUFFIX_TO_ISO = {
+    ".T": "JP",
+    ".L": "GB",
+    ".DE": "DE",
+    ".F": "DE",
+    ".PA": "FR",
+    ".SW": "CH",
+    ".AS": "NL",
+    ".MI": "IT",
+    ".MC": "ES",
+    ".ST": "SE",
+    ".CO": "DK",
+    ".OL": "NO",
+    ".HE": "FI",
+    ".BR": "BE",
+    ".VI": "AT",
+    ".WA": "PL",
+    ".IS": "TR",
+    ".TO": "CA",
+    ".V": "CA",
+    ".AX": "AU",
+    ".NZ": "NZ",
+    ".HK": "HK",
+    ".SS": "CN",
+    ".SZ": "CN",
+    ".TW": "TW",
+    ".TWO": "TW",
+    ".KS": "KR",
+    ".KQ": "KR",
+    ".NS": "IN",
+    ".BO": "IN",
+    ".SA": "BR",
+    ".MX": "MX",
+    ".SI": "SG",
+    ".TA": "IL",
+    ".JO": "ZA",
+    ".JK": "ID",
+    ".BK": "TH",
+    ".KL": "MY",
 }
 
 STYLE_CELL_KEYS = (
@@ -320,7 +448,6 @@ def _compute_mcap_usd_b(meta: dict, prices_df: pd.DataFrame) -> float:
     if raw_b <= 0.0 or meta.get("is_etf") or meta.get("is_cash"):
         return raw_b
     raw_curr = str(meta.get("price_currency") or "USD").strip()
-    # Yahoo marketCap для минорных валют (GBp/ZAc/ILa) уже приходит в основной валюте (GBP/ZAR/ILS)
     _, fx_ticker, op = _get_fx_conversion_spec(raw_curr)
     if not fx_ticker or op == "none":
         return raw_b
@@ -364,6 +491,29 @@ def _map_country_to_geo(country: str | None, ticker: str) -> str:
     return "Developed"
 
 
+def _map_country_to_iso(country: str | None, ticker: str) -> str:
+    """Определяет 2-буквенный ISO-код страны акции по Yahoo info['country'] или суффиксу биржи."""
+    t = ticker.upper()
+    c = (country or "").strip().lower()
+
+    if "kazakh" in c or t == "KSPI" or (t.endswith(".IL") and any(k in t for k in ("HSBK", "KAP", "AIRA"))):
+        return "KZ"
+
+    if c:
+        if c in COUNTRY_NAME_TO_ISO:
+            return COUNTRY_NAME_TO_ISO[c]
+        for k, iso in COUNTRY_NAME_TO_ISO.items():
+            if len(k) >= 4 and k in c:
+                return iso
+
+    if "." in t:
+        suffix = "." + t.rsplit(".", 1)[-1]
+        if suffix in SUFFIX_TO_ISO:
+            return SUFFIX_TO_ISO[suffix]
+
+    return "US"
+
+
 def _normalize_weights_dict(raw: dict[str, float]) -> dict[str, float]:
     clean = {k: float(v) for k, v in raw.items() if isinstance(v, (int, float)) and math.isfinite(v) and float(v) > 0.0}
     total = sum(clean.values())
@@ -376,7 +526,6 @@ def _infer_etf_style_weights(name: str, category: str, pe_val: float | None) -> 
     """Определяет распределение Style Box 3×3 для акционного ETF по названию, категории Yahoo и P/E."""
     u = f"{name or ''} {category or ''}".upper()
 
-    # Размер бизнеса
     if any(k in u for k in ("SMALL-CAP", "SMALL CAP", "SMALL-BLEND", "SMALL BLEND", "SMALL VALUE", "SMALL GROWTH", "RUSSELL 2000", "S&P 600")):
         size = "small"
     elif any(k in u for k in ("MID-CAP", "MID CAP", "MID-BLEND", "MID BLEND", "MID VALUE", "MID GROWTH", "S&P 400", "RUSSELL MID")):
@@ -386,7 +535,6 @@ def _infer_etf_style_weights(name: str, category: str, pe_val: float | None) -> 
     else:
         size = "large"
 
-    # Стиль
     if any(k in u for k in ("SEMICONDUCTOR", "NASDAQ 100", "NASDAQ-100", "TECH", "INNOVATION", "AI ", " ARTIFICIAL", "SOFTWARE")):
         return {"large_blend": 0.20, "large_growth": 0.75, "mid_growth": 0.05}
     if "GROWTH" in u or "MOMENTUM" in u:
@@ -413,7 +561,6 @@ def _infer_etf_style_weights(name: str, category: str, pe_val: float | None) -> 
     if size == "mid":
         return {"mid_value": 0.30, "mid_blend": 0.40, "mid_growth": 0.30}
 
-    # Если категория нейтральная, ориентируемся на P/E
     if pe_val is not None:
         if pe_val < 18.0:
             return {"large_value": 0.65, "large_blend": 0.30, "mid_value": 0.05}
@@ -440,7 +587,6 @@ def _extract_yf_funds_data(tk) -> dict:
     except Exception:
         return out
 
-    # 1. Сектора ETF
     try:
         sw = fd.sector_weightings
         if isinstance(sw, dict) and sw:
@@ -457,7 +603,6 @@ def _extract_yf_funds_data(tk) -> dict:
     except Exception:
         pass
 
-    # 2. Топ-холдинги ETF
     try:
         th = fd.top_holdings
         if isinstance(th, pd.DataFrame) and not th.empty:
@@ -482,7 +627,6 @@ def _extract_yf_funds_data(tk) -> dict:
     except Exception:
         pass
 
-    # 3. Классы активов (акции / облигации / кэш)
     try:
         ac = fd.asset_classes
         if isinstance(ac, dict) and ac:
@@ -490,7 +634,6 @@ def _extract_yf_funds_data(tk) -> dict:
     except Exception:
         pass
 
-    # 4. P/E фонда из equity_holdings
     try:
         eh = fd.equity_holdings
         if isinstance(eh, pd.DataFrame) and not eh.empty:
@@ -498,14 +641,13 @@ def _extract_yf_funds_data(tk) -> dict:
                 if "price/earnings" in str(row_lbl).lower():
                     val = float(eh.loc[row_lbl].iloc[0])
                     if 0.0 < val < 1.0:
-                        val = 1.0 / val  # Yahoo иногда отдаёт earnings/price (E/P)
+                        val = 1.0 / val
                     if 1.0 <= val <= 250.0:
                         out["pe"] = round(val, 1)
                     break
     except Exception:
         pass
 
-    # 5. Комиссия (TER) из fund_operations
     try:
         fo = fd.fund_operations
         if isinstance(fo, pd.DataFrame) and not fo.empty:
@@ -543,26 +685,26 @@ def _classify_etf_from_yahoo(
         or (ticker.endswith((".L", ".DE", ".AS", ".SW", ".MI", ".PA")) and "DIST" not in u and "INC" not in u and "UCITS" in u and "YIELD" not in u and "DIV" not in u)
     )
 
-    # 1. Крипто-ETF (используем реальную историю BTC-USD / ETH-USD для 2020/2022, QQQ как фоллбэк для 2000/2008)
+    # 1. Крипто-ETF
     if any(k in u for k in ("BITCOIN", "BTC")) and "BLOCKCHAIN" not in u:
         return {
             "broad": False, "defensive": False, "is_crypto": True, "accumulating": False,
             "sectors": {"Crypto": 1.0}, "proxy": "BTC-USD", "proxy_fallback": "QQQ", "proxy_exact_track": True,
-            "geo": {"Defensive": 1.0}, "currency": f"Крипто ({base_currency})",
+            "geo": {"Defensive": 1.0}, "geo_countries": {}, "currency": f"Крипто ({base_currency})",
             "pe": None, "style_weights": {},
         }
     if any(k in u for k in ("ETHEREUM", "ETHER ", "ETH ")) and "BLOCKCHAIN" not in u:
         return {
             "broad": False, "defensive": False, "is_crypto": True, "accumulating": False,
             "sectors": {"Crypto": 1.0}, "proxy": "ETH-USD", "proxy_fallback": "QQQ", "proxy_exact_track": True,
-            "geo": {"Defensive": 1.0}, "currency": f"Крипто ({base_currency})",
+            "geo": {"Defensive": 1.0}, "geo_countries": {}, "currency": f"Крипто ({base_currency})",
             "pe": None, "style_weights": {},
         }
     if any(k in u for k in ("CRYPTO", "SOLANA", "DIGITAL ASSET")):
         return {
             "broad": False, "defensive": False, "is_crypto": True, "accumulating": False,
             "sectors": {"Crypto": 1.0}, "proxy": "BTC-USD", "proxy_fallback": "QQQ", "proxy_exact_track": False,
-            "geo": {"Defensive": 1.0}, "currency": f"Крипто ({base_currency})",
+            "geo": {"Defensive": 1.0}, "geo_countries": {}, "currency": f"Крипто ({base_currency})",
             "pe": None, "style_weights": {},
         }
 
@@ -571,21 +713,21 @@ def _classify_etf_from_yahoo(
         return {
             "broad": False, "defensive": True, "is_crypto": False, "accumulating": False,
             "sectors": {"Gold / Commodities": 1.0}, "proxy": "GC=F", "proxy_fallback": "GC=F", "proxy_exact_track": True,
-            "geo": {"Defensive": 1.0}, "currency": f"Серебро ({base_currency})",
+            "geo": {"Defensive": 1.0}, "geo_countries": {}, "currency": f"Серебро ({base_currency})",
             "pe": None, "style_weights": {},
         }
     if "GOLD" in u and "MINER" not in u:
         return {
             "broad": False, "defensive": True, "is_crypto": False, "accumulating": False,
             "sectors": {"Gold / Commodities": 1.0}, "proxy": "GC=F", "proxy_fallback": "GC=F", "proxy_exact_track": True,
-            "geo": {"Defensive": 1.0}, "currency": f"Золото ({base_currency})",
+            "geo": {"Defensive": 1.0}, "geo_countries": {}, "currency": f"Золото ({base_currency})",
             "pe": None, "style_weights": {},
         }
     if any(k in u for k in ("PLATINUM", "PALLADIUM", "PRECIOUS", "COMMODIT", "OIL FUND", "CRUDE OIL", "URANIUM", "COPPER")) and stock_pos < 0.5:
         return {
             "broad": False, "defensive": True, "is_crypto": False, "accumulating": False,
             "sectors": {"Gold / Commodities": 1.0}, "proxy": "XLE", "proxy_fallback": "XLE", "proxy_exact_track": False,
-            "geo": {"Defensive": 1.0}, "currency": f"Сырьё ({base_currency})",
+            "geo": {"Defensive": 1.0}, "geo_countries": {}, "currency": f"Сырьё ({base_currency})",
             "pe": None, "style_weights": {},
         }
 
@@ -603,25 +745,121 @@ def _classify_etf_from_yahoo(
         return {
             "broad": False, "defensive": True, "is_crypto": False, "accumulating": is_accumulating,
             "sectors": {"Bonds": 1.0}, "proxy": b_proxy, "proxy_fallback": "VFITX", "proxy_exact_track": True,
-            "geo": {"US": 1.0}, "currency": f"Облигации ({base_currency})",
+            "geo": {"US": 1.0}, "geo_countries": {"US": 1.0}, "currency": f"Облигации ({base_currency})",
             "pe": None, "style_weights": {},
         }
 
-    # 4. Акционные ETF: регион и валюта
+    # 4. Акционные ETF: регионы и страновой срез
     if any(k in u for k in ("WORLD", "GLOBAL", "ALL-WORLD", "ALL WORLD", "ACWI")):
         geo = {"US": 0.63, "Developed": 0.27, "EM": 0.10}
+        geo_countries = _normalize_weights_dict({
+            "US": 0.63, "JP": 0.055, "GB": 0.035, "CN": 0.030, "CA": 0.028,
+            "FR": 0.026, "CH": 0.024, "DE": 0.022, "TW": 0.020, "IN": 0.020,
+            "AU": 0.018, "KR": 0.013, "NL": 0.012, "SE": 0.009, "DK": 0.008,
+            "IT": 0.007, "ES": 0.007, "BR": 0.005, "SA": 0.004,
+        })
         curr_lbl = f"Мультивалюта (листинг {base_currency})"
         broad_geo = True
-    elif any(k in u for k in ("EMERGING", "CHINA", "INDIA", "BRAZIL", "EM ")):
-        geo = {"EM": 1.0}
+    elif any(k in u for k in ("TOTAL INTERNATIONAL", "EX-US", "EX US")) and not any(k in u for k in ("DEVELOPED", "EAFE")):
+        geo = {"Developed": 0.73, "EM": 0.27}
+        geo_countries = _normalize_weights_dict({
+            "JP": 0.16, "GB": 0.10, "CA": 0.08, "CN": 0.08, "FR": 0.07,
+            "CH": 0.06, "DE": 0.06, "TW": 0.06, "IN": 0.06, "AU": 0.05,
+            "KR": 0.04, "NL": 0.03, "SE": 0.025, "DK": 0.025, "IT": 0.02,
+            "ES": 0.02, "BR": 0.015, "HK": 0.015, "SG": 0.01,
+        })
         curr_lbl = f"Мультивалюта (листинг {base_currency})"
-        broad_geo = "EMERGING" in u
-    elif any(k in u for k in ("EX-US", "EX US", "EAFE", "DEVELOPED", "EUROPE", "JAPAN", "INTERNATIONAL", "FOREIGN")):
+        broad_geo = True
+    elif any(k in u for k in ("DEVELOPED", "EAFE")):
         geo = {"Developed": 1.0}
+        geo_countries = _normalize_weights_dict({
+            "JP": 0.22, "GB": 0.13, "CA": 0.10, "FR": 0.10, "CH": 0.09,
+            "DE": 0.08, "AU": 0.07, "KR": 0.05, "NL": 0.04, "SE": 0.035,
+            "DK": 0.03, "ES": 0.025, "IT": 0.025, "HK": 0.015, "SG": 0.015,
+        })
         curr_lbl = f"Мультивалюта (листинг {base_currency})"
         broad_geo = True
+    elif "EUROPE" in u or "STOXX" in u or "EURO " in u:
+        geo = {"Developed": 1.0}
+        geo_countries = _normalize_weights_dict({
+            "GB": 0.23, "FR": 0.17, "CH": 0.15, "DE": 0.14, "NL": 0.08,
+            "SE": 0.06, "DK": 0.05, "ES": 0.05, "IT": 0.05, "IE": 0.02,
+        })
+        curr_lbl = f"Мультивалюта (листинг {base_currency})"
+        broad_geo = True
+    elif "EMERGING" in u or " EM " in u:
+        geo = {"EM": 1.0}
+        geo_countries = _normalize_weights_dict({
+            "CN": 0.28, "TW": 0.19, "IN": 0.19, "KR": 0.11, "BR": 0.05,
+            "SA": 0.04, "ZA": 0.03, "MX": 0.03, "ID": 0.02, "MY": 0.02,
+            "TH": 0.02, "PL": 0.01, "TR": 0.01,
+        })
+        curr_lbl = f"Мультивалюта (листинг {base_currency})"
+        broad_geo = True
+    elif "JAPAN" in u or "NIKKEI" in u:
+        geo = {"Developed": 1.0}
+        geo_countries = {"JP": 1.0}
+        curr_lbl = f"JPY (листинг {base_currency})"
+        broad_geo = False
+    elif "CHINA" in u or "HANG SENG" in u or "CSI 300" in u:
+        geo = {"EM": 1.0}
+        geo_countries = {"CN": 1.0}
+        curr_lbl = f"CNY / HKD (листинг {base_currency})"
+        broad_geo = False
+    elif "INDIA" in u or "NIFTY" in u:
+        geo = {"EM": 1.0}
+        geo_countries = {"IN": 1.0}
+        curr_lbl = f"INR (листинг {base_currency})"
+        broad_geo = False
+    elif "KOREA" in u:
+        geo = {"EM": 1.0}
+        geo_countries = {"KR": 1.0}
+        curr_lbl = f"KRW (листинг {base_currency})"
+        broad_geo = False
+    elif "TAIWAN" in u:
+        geo = {"EM": 1.0}
+        geo_countries = {"TW": 1.0}
+        curr_lbl = f"TWD (листинг {base_currency})"
+        broad_geo = False
+    elif "GERMANY" in u or "DAX" in u:
+        geo = {"Developed": 1.0}
+        geo_countries = {"DE": 1.0}
+        curr_lbl = f"EUR (листинг {base_currency})"
+        broad_geo = False
+    elif "UNITED KINGDOM" in u or "FTSE 100" in u:
+        geo = {"Developed": 1.0}
+        geo_countries = {"GB": 1.0}
+        curr_lbl = f"GBP (листинг {base_currency})"
+        broad_geo = False
+    elif "BRAZIL" in u:
+        geo = {"EM": 1.0}
+        geo_countries = {"BR": 1.0}
+        curr_lbl = f"BRL (листинг {base_currency})"
+        broad_geo = False
+    elif "ASIA" in u or "PACIFIC" in u:
+        geo = {"Developed": 0.45, "EM": 0.55}
+        geo_countries = _normalize_weights_dict({
+            "JP": 0.28, "CN": 0.24, "TW": 0.15, "IN": 0.14, "KR": 0.10, "AU": 0.06, "SG": 0.03,
+        })
+        curr_lbl = f"Мультивалюта (листинг {base_currency})"
+        broad_geo = True
+    elif any(k in u for k in ("INTERNATIONAL", "FOREIGN")):
+        geo = {"Developed": 0.75, "EM": 0.25}
+        geo_countries = _normalize_weights_dict({
+            "JP": 0.17, "GB": 0.11, "CA": 0.08, "CN": 0.08, "FR": 0.08,
+            "CH": 0.07, "DE": 0.07, "TW": 0.06, "IN": 0.06, "AU": 0.05,
+            "KR": 0.04, "NL": 0.03, "SE": 0.03, "DK": 0.03, "IT": 0.02, "ES": 0.02,
+        })
+        curr_lbl = f"Мультивалюта (листинг {base_currency})"
+        broad_geo = True
+    elif "SEMICONDUCTOR" in u:
+        geo = {"US": 0.80, "EM": 0.12, "Developed": 0.08}
+        geo_countries = {"US": 0.80, "TW": 0.12, "NL": 0.08}
+        curr_lbl = base_currency
+        broad_geo = False
     else:
         geo = {"US": 1.0}
+        geo_countries = {"US": 1.0}
         curr_lbl = base_currency
         broad_geo = False
 
@@ -660,7 +898,6 @@ def _classify_etf_from_yahoo(
             sectors = {"Basic Materials": 1.0}
             sector_etf_proxy = "XLB"
 
-    # Является ли фонд широко диверсифицированным ядром
     is_sector_focus = (len(sectors) == 1 and next(iter(sectors.keys())) != "Other") or any(
         k in u for k in ("SEMICONDUCTOR", "NASDAQ 100", "NASDAQ-100", "QQQ", "SECTOR", "BIOTECH", "ARK ", "THEMATIC")
     )
@@ -669,7 +906,6 @@ def _classify_etf_from_yahoo(
         or any(k in u for k in ("S&P 500", "S&P500", "500", "TOTAL", "RUSSELL", "DOW", "LARGE BLEND", "LARGE VALUE", "DIVIDEND EQUITY", "CORE", "ALL-CAP", "MID-CAP", "SMALL-CAP"))
     )
 
-    # Прокси для старых кризисов
     if sector_etf_proxy:
         proxy = sector_etf_proxy
     elif any(k in u for k in ("NASDAQ 100", "NASDAQ-100", "GROWTH")):
@@ -694,6 +930,7 @@ def _classify_etf_from_yahoo(
         "proxy_fallback": "SPY",
         "proxy_exact_track": False,
         "geo": geo,
+        "geo_countries": geo_countries,
         "currency": curr_lbl,
         "pe": pe_val,
         "style_weights": style_weights,
@@ -702,7 +939,7 @@ def _classify_etf_from_yahoo(
 
 def _enrich_etf_with_gemini(ticker: str, name: str, category: str) -> dict | None:
     """
-    Динамически дообогащает сквозную структуру ETF (сектора, топ-холдинги, регионы, стиль, TER, P/E)
+    Динамически дообогащает сквозную структуру ETF (сектора, топ-холдинги, регионы, страны, стиль, TER, P/E)
     через Gemini, когда Yahoo Finance не отдал funds_data (например, UCITS ETF вроде VWRA.L / CSPX.L).
     """
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -718,6 +955,7 @@ def _enrich_etf_with_gemini(ticker: str, name: str, category: str) -> dict | Non
         f"Верни точную справочную сквозную структуру ETF/фонда: тикер={ticker}, название={name}, категория={category}.\n"
         f"Допустимые сектора: {', '.join(allowed_sectors)}.\n"
         "Допустимые регионы geo: US, Developed, EM, KZ, Defensive.\n"
+        "Для поля countries верни топ стран фонда в 2-буквенном формате ISO-2 (US, JP, GB, FR, DE, CH, CA, CN, TW, IN, KR, AU, NL, SE, DK, ES, IT, BR, KZ и т.д.).\n"
         f"Допустимые ячейки style: {', '.join(STYLE_CELL_KEYS)}.\n"
         "Все доли (weight) указывай в долях от 0 до 1 (например 0.32 = 32%).\n"
         "Если это не акционный фонд (облигации, золото, сырьё, крипта), верни pe=0, top_holdings=[], style=[].\n"
@@ -731,7 +969,7 @@ def _enrich_etf_with_gemini(ticker: str, name: str, category: str) -> dict | Non
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.1,
-            "maxOutputTokens": 1200,
+            "maxOutputTokens": 1400,
             "responseMimeType": "application/json",
             "responseSchema": {
                 "type": "OBJECT",
@@ -776,6 +1014,17 @@ def _enrich_etf_with_gemini(ticker: str, name: str, category: str) -> dict | Non
                             "required": ["region", "weight"],
                         },
                     },
+                    "countries": {
+                        "type": "ARRAY",
+                        "items": {
+                            "type": "OBJECT",
+                            "properties": {
+                                "code": {"type": "STRING"},
+                                "weight": {"type": "NUMBER"},
+                            },
+                            "required": ["code", "weight"],
+                        },
+                    },
                     "style": {
                         "type": "ARRAY",
                         "items": {
@@ -788,7 +1037,7 @@ def _enrich_etf_with_gemini(ticker: str, name: str, category: str) -> dict | Non
                         },
                     },
                 },
-                "required": ["broad", "defensive", "accumulating", "ter_pct", "pe", "sectors", "top_holdings", "geo", "style"],
+                "required": ["broad", "defensive", "accumulating", "ter_pct", "pe", "sectors", "top_holdings", "geo", "countries", "style"],
             },
         },
     }
@@ -855,6 +1104,18 @@ def _enrich_etf_with_gemini(ticker: str, name: str, category: str) -> dict | Non
                 geo_raw[r_code] = geo_raw.get(r_code, 0.0) + w
         geo = _normalize_weights_dict(geo_raw)
 
+        cnt_raw = {}
+        for item in (parsed.get("countries") or [])[:18]:
+            iso = str(item.get("code") or "").strip().upper()
+            if iso == "UK":
+                iso = "GB"
+            w = float(item.get("weight") or 0.0)
+            if w > 1.0:
+                w /= 100.0
+            if len(iso) == 2 and iso.isalpha() and 0.0 < w <= 1.0:
+                cnt_raw[iso] = cnt_raw.get(iso, 0.0) + w
+        geo_countries = _normalize_weights_dict(cnt_raw)
+
         style_raw = {}
         for item in parsed.get("style") or []:
             cell = str(item.get("cell") or "").strip().lower()
@@ -880,6 +1141,7 @@ def _enrich_etf_with_gemini(ticker: str, name: str, category: str) -> dict | Non
             "holdings": holdings,
             "holding_names": holding_names,
             "geo": geo,
+            "geo_countries": geo_countries,
             "style_weights": style_weights,
         }
     except Exception as e:
@@ -1027,20 +1289,17 @@ def _parse_yf_fundamentals(info: dict, is_etf: bool = False) -> tuple[float | No
     div_val = None
     raw_curr = str(info.get("currency") or "USD").strip()
     try:
-        # 1. Надёжнее всего: trailingAnnualDividendYield (Yahoo отдаёт как долю: 0.0125 = 1.25%)
         tady = info.get("trailingAnnualDividendYield")
         if tady is not None:
             v = float(tady)
             if 0.0 < v <= 0.25:
                 div_val = round(v * 100.0, 2)
 
-        # 2. Для ETF/фондов: поле yield (обычно также приходит как доля: 0.015 = 1.5%)
         if div_val is None and is_etf and info.get("yield") is not None:
             v = float(info["yield"])
             if 0.0 < v <= 0.25:
                 div_val = round(v * 100.0, 2)
 
-        # 3. Расчёт напрямую из dividendRate / price (пропускаем минорные валюты вроде GBp)
         if div_val is None and raw_curr not in MINOR_UNIT_CURRENCIES:
             rate = info.get("dividendRate") or info.get("trailingAnnualDividendRate")
             price = info.get("regularMarketPrice") or info.get("previousClose") or info.get("navPrice")
@@ -1049,7 +1308,6 @@ def _parse_yf_fundamentals(info: dict, is_etf: bool = False) -> tuple[float | No
                 if 0.0 <= ratio <= 0.25:
                     div_val = round(ratio * 100.0, 2)
 
-        # 4. Фоллбэк: dividendYield в актуальных версиях yfinance приходит уже в процентах (0.45 = 0.45%)
         if div_val is None and info.get("dividendYield") is not None:
             dy = float(info["dividendYield"])
             if 0.0 <= dy <= 25.0:
@@ -1115,6 +1373,7 @@ def get_asset_meta(ticker: str) -> dict:
             "is_unprofitable": False,
             "div_yield": vc["div_yield"],
             "geo": {"Cash": 1.0},
+            "geo_countries": {},
             "currency": vc["currency"],
             "price_currency": "USD",
         }
@@ -1138,6 +1397,7 @@ def get_asset_meta(ticker: str) -> dict:
                 and "sectors" in parsed_meta
                 and "market_cap_b" in parsed_meta
                 and "geo" in parsed_meta
+                and "geo_countries" in parsed_meta
                 and "div_yield" in parsed_meta
                 and "price_currency" in parsed_meta
                 and "style_weights" in parsed_meta
@@ -1197,13 +1457,13 @@ def get_asset_meta(ticker: str) -> dict:
         holdings = dict(fd_data.get("holdings") or {})
         holding_names = dict(fd_data.get("holding_names") or {})
         geo_map = dict(etf_cls["geo"])
+        geo_countries = dict(etf_cls["geo_countries"])
         style_weights = dict(etf_cls["style_weights"])
         currency_lbl = etf_cls["currency"]
         proxy = etf_cls["proxy"]
         proxy_fallback = etf_cls["proxy_fallback"]
         proxy_exact_track = etf_cls["proxy_exact_track"]
 
-        # Если Yahoo не отдал сквозную структуру для акционного ETF (например, UCITS) — дообогащаем через Gemini
         is_non_equity_etf = defensive or is_crypto or ("Bonds" in sectors) or ("Gold / Commodities" in sectors)
         needs_gemini = (not is_non_equity_etf) and (not sectors or not holdings or pe_val is None or ter_parsed is None)
         if needs_gemini:
@@ -1216,6 +1476,8 @@ def get_asset_meta(ticker: str) -> dict:
                     holding_names = {**gem["holding_names"], **holding_names}
                 if gem["geo"]:
                     geo_map = gem["geo"]
+                if gem["geo_countries"]:
+                    geo_countries = gem["geo_countries"]
                 if gem["style_weights"]:
                     style_weights = gem["style_weights"]
                 if pe_val is None and gem["pe"] is not None:
@@ -1245,6 +1507,7 @@ def get_asset_meta(ticker: str) -> dict:
     else:
         sector_en = info.get("sector") or "Other"
         geo_code = _map_country_to_geo(info.get("country"), t)
+        iso_code = _map_country_to_iso(info.get("country"), t)
         broad = False
         defensive = False
         is_crypto = False
@@ -1257,6 +1520,7 @@ def get_asset_meta(ticker: str) -> dict:
         proxy_fallback = "SPY"
         proxy_exact_track = False
         geo_map = {geo_code: 1.0}
+        geo_countries = {iso_code: 1.0} if iso_code else {}
         currency_lbl = "USD (выручка KZT)" if geo_code == "KZ" else display_curr
         ter_val = 0.0
 
@@ -1285,6 +1549,7 @@ def get_asset_meta(ticker: str) -> dict:
         "is_unprofitable": is_unprofitable,
         "div_yield": div_val,
         "geo": geo_map,
+        "geo_countries": geo_countries,
         "currency": currency_lbl,
         "price_currency": raw_curr,
     }
@@ -1537,7 +1802,7 @@ def calc_composition_xray(
     port_cagr: float,
     bench_pe: float = 25.0,
 ) -> dict:
-    """Считает скрытые пересечения ETF, сквозной P/E, дивдоходность, географию, валюту и комиссию TER."""
+    """Считает скрытые пересечения ETF, сквозной P/E, дивдоходность, географию, страны, валюту и комиссию TER."""
     direct_map: dict[str, float] = {}
     etf_map: dict[str, float] = {}
     name_map: dict[str, str] = {}
@@ -1638,6 +1903,7 @@ def calc_composition_xray(
         fee_drag_10y_10k = int(round(max(0.0, val_gross_10y - val_net_10y)))
 
     geo_totals: dict[str, float] = {}
+    country_totals: dict[str, float] = {}
     curr_totals: dict[str, float] = {}
     for i, t in enumerate(tickers):
         w_pct = float(weights[i] * 100)
@@ -1646,11 +1912,22 @@ def calc_composition_xray(
             g_lbl = GEO_RU.get(g_code, g_code)
             geo_totals[g_lbl] = geo_totals.get(g_lbl, 0.0) + w_pct * g_share
 
+        for iso_code, c_share in (m.get("geo_countries") or {}).items():
+            iso = str(iso_code).upper()
+            country_totals[iso] = country_totals.get(iso, 0.0) + w_pct * float(c_share)
+
         c_lbl = m.get("currency") or "USD"
         curr_totals[c_lbl] = curr_totals.get(c_lbl, 0.0) + w_pct
 
     geography = {k: round(v, 1) for k, v in sorted(geo_totals.items(), key=lambda x: x[1], reverse=True) if v >= 0.5}
     currencies = {k: round(v, 1) for k, v in sorted(curr_totals.items(), key=lambda x: x[1], reverse=True) if v >= 0.5}
+
+    sorted_countries = [
+        {"code": iso, "name": COUNTRY_RU.get(iso, iso), "pct": round(val, 1)}
+        for iso, val in sorted(country_totals.items(), key=lambda x: x[1], reverse=True)
+        if val >= 0.3
+    ]
+    countries_map = {item["code"]: item["pct"] for item in sorted_countries}
 
     return {
         "top_holdings": top_holdings,
@@ -1667,6 +1944,8 @@ def calc_composition_xray(
         "cash_weight_pct": round(cash_weight_pct, 1),
         "fee_drag_10y_10k": fee_drag_10y_10k,
         "geography": geography,
+        "countries": sorted_countries,
+        "countries_map": countries_map,
         "currencies": currencies,
     }
 
@@ -1774,17 +2053,14 @@ def calc_health_passport(
     sharpe = float(metrics["sharpe"])
     bench_sharpe = float(metrics["bench_sharpe"])
     mdd_abs = abs(float(metrics["max_drawdown_pct"]))
-    # Штрафуем только отрицательный Expected Shortfall (убыток), а не положительный доход кэша
     es_loss = max(0.0, -float(metrics["expected_shortfall_95_pct"]))
     ter = float(composition["ter_pct"])
     cash_pct = float(composition["cash_weight_pct"])
 
-    # 1. Эффективность (КПД)
     eff_base = np.clip(45.0 + sharpe * 40.0, 10.0, 95.0)
     eff_bonus = np.clip((sharpe - bench_sharpe) * 18.0, -15.0, 15.0)
     score_eff = int(round(float(np.clip(eff_base + eff_bonus, 10.0, 100.0))))
 
-    # 2. Диверсификация
     actual_n = max(1, int(corr_info["actual_n"]))
     eff_n = float(corr_info["effective_n"])
     top_sec = max(sectors_breakdown.values()) if sectors_breakdown else 100.0
@@ -1796,13 +2072,11 @@ def calc_health_passport(
     div_hold_part = np.clip((1.0 - max(0.0, top_hold - 12.0) / 50.0) * 20.0, 0.0, 20.0)
     score_div = int(round(float(np.clip(div_eff_part + div_sec_part + div_hold_part, 12.0, 100.0))))
 
-    # 3. Стрессоустойчивость
     mdd_score = np.clip(100.0 - max(0.0, mdd_abs - 8.0) * 1.65, 10.0, 100.0)
     es_score = np.clip(100.0 - max(0.0, es_loss - 4.0) * 3.2, 10.0, 100.0)
     buf_bonus = np.clip(defensive_and_cash_weight * 0.25, 0.0, 12.0)
     score_res = int(round(float(np.clip(0.55 * mdd_score + 0.45 * es_score + buf_bonus, 12.0, 100.0))))
 
-    # 4. Контроль риска
     if cash_pct >= 99.5:
         score_ctrl = 95
     else:
@@ -1818,7 +2092,6 @@ def calc_health_passport(
             ctrl_pen = 0.0
         score_ctrl = int(round(float(np.clip(ctrl_base - ctrl_pen, 15.0, 98.0))))
 
-    # 5. Низкие издержки (TER)
     score_cost = int(round(float(np.clip(100.0 - ter * 110.0, 20.0, 100.0))))
 
     total_score = int(round(
@@ -1890,11 +2163,7 @@ def calc_max_sharpe_optimization(
     stock_cap: float = 0.30,
     etf_cap: float = 0.65,
 ) -> dict | None:
-    """
-    Автооптимизатор весов по геометрическому Max Sharpe Ratio (с защитой Israelsen при CAGR <= rf):
-    - фиксирует долю кэша пользователя (CASH_USD, CASH_MMF);
-    - ограничивает максимум на 1 отдельную акцию до 30% (с авто-ослаблением, если акций < 4).
-    """
+    """Автооптимизатор весов по геометрическому Max Sharpe Ratio (с защитой Israelsen при CAGR <= rf)."""
     risky_idx = [i for i, t in enumerate(tickers) if not metas[t].get("is_cash")]
     cash_idx = [i for i, t in enumerate(tickers) if metas[t].get("is_cash")]
 
@@ -2011,7 +2280,6 @@ def calc_max_sharpe_optimization(
 
     opt_weights = _full_w(best_w_r)
 
-    # Округляем до 0.1% с соблюдением лимитов ub/lb, фиксированного кэша и точной суммы 100.0%
     pct_arr = np.round(opt_weights * 100.0, 1)
     for i in cash_idx:
         pct_arr[i] = round(float(weights[i] * 100.0), 1)
@@ -2031,7 +2299,6 @@ def calc_max_sharpe_optimization(
     cur_cagr, cur_vol, cur_sharpe, cur_score, cur_mdd = _eval_portfolio(weights)
     opt_cagr, opt_vol, opt_sharpe, opt_score, opt_mdd = _eval_portfolio(opt_w_clean)
 
-    # Оптимизатор никогда не предлагает портфель хуже текущего и не трогает кэш при откате
     if opt_score <= cur_score + 1e-6:
         pct_arr = np.round(weights * 100.0, 1)
         for i in cash_idx:
@@ -2346,7 +2613,7 @@ def build_drawdown_chart(
 def _attach_virtual_cash_series(df: pd.DataFrame, cash_tickers: list[str]) -> pd.DataFrame:
     """
     Добавляет синтетические ряды для виртуального кэша с постоянной доходностью на торговый шаг,
-    подогнанной под точный календарный CAGR (std = 0.0, cov = 0.0, без «фантомной» волатильности выходных).
+    подогнанной под точный календарный CAGR (std = 0.0, cov = 0.0).
     """
     if not cash_tickers or df.empty:
         return df
@@ -2383,7 +2650,7 @@ def _calc_relative_beta(asset_s: pd.Series, ref_s: pd.Series, use_weekly: bool) 
 
 
 def _fetch_metas_parallel(tickers: list[str]) -> dict[str, dict]:
-    """Параллельно загружает метаданные бумаг (ускоряет холодный старт портфеля в 4–6 раз)."""
+    """Параллельно загружает метаданные бумаг."""
     uniq = list(dict.fromkeys(tickers))
     if len(uniq) <= 1:
         return {t: get_asset_meta(t) for t in uniq}
@@ -2432,10 +2699,7 @@ def _analyze_portfolio_core(
     if missing:
         raise ValueError(f"Не найдены данные по тикерам: {', '.join(missing)}")
 
-    # Капитализация всех акций в млрд USD (по актуальному курсу FX)
     mcap_usd_map = {t: _compute_mcap_usd_b(metas[t], prices_full) for t in tickers}
-
-    # Конвертируем котировки не-долларовых активов в USD
     prices_full, fx_warnings = _convert_prices_to_usd(prices_full, real_tickers, metas)
 
     bench_series_full = prices_full[bench_ticker].dropna()
@@ -2485,7 +2749,6 @@ def _analyze_portfolio_core(
     use_weekly_risk = has_non_us_exchange and len(weekly_rets) >= 26
 
     if use_weekly_risk:
-        # Выравниваем шаг кэша на недельной сетке, чтобы у CASH_MMF не появлялась дисперсия из-за 4-дневных недель
         if cash_tickers:
             weekly_rets = weekly_rets.copy()
             for ct in cash_tickers:
@@ -2554,7 +2817,6 @@ def _analyze_portfolio_core(
     expected_shortfall_95 = calc_expected_shortfall_95(port_ret)
 
     cov_matrix = risk_asset_rets.cov().values * risk_ann
-    # Обнуляем шум ковариации у виртуального кэша на случай погрешностей float64
     for i, t in enumerate(tickers):
         if metas[t].get("is_cash"):
             cov_matrix[i, :] = 0.0
@@ -2709,7 +2971,6 @@ def _analyze_portfolio_core(
     proxy_cols = [c for c in dict.fromkeys(real_tickers + ["SPY"] + proxies) if c in prices_full.columns]
     recent_for_proxy = prices_full[proxy_cols].ffill(limit=5).reindex(spy_recent_idx)
 
-    # Модель DCA (привязана строго к S&P 500 и реальным ставкам кэша, не зависит от выбранного эталона)
     cash_w = float(sum(weights[i] for i, t in enumerate(tickers) if metas[t].get("is_cash")))
     cash_contrib_rate = float(
         sum(weights[i] * float(metas[t]["annual_rate"] or 0.0) for i, t in enumerate(tickers) if metas[t].get("is_cash"))
@@ -3025,7 +3286,6 @@ def analyze_portfolio(
     raw_weights = np.array([merged[t] for t in tickers], dtype=float)
     weights = raw_weights / raw_weights.sum()
 
-    # Параллельная загрузка метаданных (включая живой P/E эталона) выполняется ДО захвата семафора
     all_meta_tickers = list(dict.fromkeys(tickers + [bench_info["ticker"]]))
     fetched_metas = _fetch_metas_parallel(all_meta_tickers)
     metas = {t: fetched_metas[t] for t in tickers}
@@ -3048,6 +3308,5 @@ def analyze_portfolio(
         _CALC_SEM.release()
         gc.collect()
 
-    # ИИ-разбор вынесен за пределы семафора, чтобы сетевой запрос к Gemini не тормозил других пользователей
     result["ai_review"] = _generate_portfolio_ai_review(**ai_ctx)
     return result

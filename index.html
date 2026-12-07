@@ -536,15 +536,43 @@
     .g-text { font-size: 13px; color: var(--text); margin-bottom: 7px; }
     .g-ex { font-size: 12px; color: var(--muted); padding-top: 6px; border-top: 1px dashed var(--border); }
 
-    /* Модалка шеринга карточки */
+    /* Модалка шеринга карточки (4 слайда) */
+    .share-carousel-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 10px;
+    }
+    .share-nav-btn {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); font-size: 20px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0; line-height: 1;
+    }
+    .share-nav-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .share-slide-label {
+      font-size: 12.5px; font-weight: 800; color: var(--cyan);
+      text-align: center; flex: 1; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
     .share-preview-wrap {
       width: 100%; max-width: 310px; margin: 0 auto 10px;
       border-radius: 16px; overflow: hidden;
       border: 1px solid var(--border-strong);
       background: #071921;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      touch-action: pan-y; user-select: none; cursor: grab;
     }
-    .share-preview-img { width: 100%; height: auto; display: block; }
+    .share-preview-img { width: 100%; height: auto; display: block; pointer-events: auto; }
+    .share-dots {
+      display: flex; align-items: center; justify-content: center;
+      gap: 7px; margin-bottom: 10px;
+    }
+    .share-dot {
+      width: 8px; height: 8px; border-radius: 99px;
+      background: rgba(148, 163, 184, 0.35); border: none;
+      padding: 0; cursor: pointer; transition: all 0.2s;
+    }
+    .share-dot.active { width: 24px; background: var(--cyan); }
     .share-hint {
       font-size: 11.5px; color: var(--muted); text-align: center;
       margin-bottom: 12px; line-height: 1.4;
@@ -983,7 +1011,7 @@
     </div>
   </div>
 
-  <!-- Модалка карточки портфеля для шеринга -->
+  <!-- Модалка карточки портфеля для шеринга (карусель из 4 слайдов) -->
   <div id="shareModal" class="modal-backdrop" onclick="if(event.target===this) closeShareCard()">
     <div class="modal-sheet">
       <div class="modal-header">
@@ -991,14 +1019,24 @@
         <button class="modal-close" onclick="closeShareCard()">×</button>
       </div>
       <div class="modal-body">
-        <div class="share-preview-wrap">
+        <div class="share-carousel-bar">
+          <button type="button" class="share-nav-btn" onclick="stepShareSlide(-1)" aria-label="Предыдущий слайд">‹</button>
+          <div id="shareSlideLabel" class="share-slide-label">1 / 4 · Паспорт и состав</div>
+          <button type="button" class="share-nav-btn" onclick="stepShareSlide(1)" aria-label="Следующий слайд">›</button>
+        </div>
+        <div id="sharePreviewWrap" class="share-preview-wrap">
           <img id="sharePreviewImg" class="share-preview-img" alt="Карточка портфеля" />
         </div>
-        <div class="share-hint">Суммы в деньгах скрыты — показаны только доли в %. Можно также зажать картинку пальцем, чтобы сохранить в галерею.</div>
+        <div id="shareDots" class="share-dots"></div>
+        <div class="share-hint">Листайте свайпом или стрелками. Суммы в деньгах скрыты — показаны только доли в %. Можно также зажать картинку пальцем, чтобы сохранить в галерею.</div>
         <div class="share-actions">
-          <button type="button" class="btn-share-primary" id="shareNativeBtn" onclick="shareCardNative()">📤 Поделиться в Telegram / соцсети</button>
+          <button type="button" class="btn-share-primary" id="shareAllBtn" onclick="shareAllCardsNative()">📤 Поделиться всеми (4 слайда)</button>
           <div class="share-row-2">
-            <button type="button" class="btn-share-sec" onclick="downloadShareCard()">💾 Скачать PNG</button>
+            <button type="button" class="btn-share-sec" onclick="shareCurrentCardNative()">📤 Этот слайд</button>
+            <button type="button" class="btn-share-sec" onclick="downloadCurrentShareCard()">💾 Скачать PNG</button>
+          </div>
+          <div class="share-row-2">
+            <button type="button" class="btn-share-sec" onclick="downloadAllShareCards()">📦 Скачать все 4</button>
             <button type="button" class="btn-share-sec" onclick="copyShareText()">📋 Копировать текст</button>
           </div>
         </div>
@@ -1177,9 +1215,8 @@
     let baseline = null;
     let optBoxOpen = false;
     let dcaCurrency = "USD";
-    let shareCardBlob = null;
-    let shareCardBlobPromise = null;
-    let shareCardDataUrl = "";
+    let shareSlides = [];
+    let currentShareSlide = 0;
     let searchSeq = 0;
     let searchAbortCtrl = null;
     let analyzeSeq = 0;
@@ -1666,7 +1703,71 @@
       runAnalysis(false);
     }
 
-    /* === ГЕНЕРАТОР БРЕНДОВОЙ КАРТОЧКИ ПОРТФЕЛЯ (CANVAS 1080×1350) === */
+    /* === ГЕНЕРАТОР МНОГОСТРАНИЧНОЙ КАРТОЧКИ ПОРТФЕЛЯ (4 СЛАЙДА 1080×1350) === */
+    const SHARE_FONT = "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+
+    // Упрощённые векторные контуры стран (lon, lat) для умной карты портфеля с авто-зумом
+    const WORLD_COUNTRY_POLYS = {
+      US: [[[-124.7,48.4],[-124.2,42.0],[-120.6,34.5],[-117.1,32.5],[-111.0,31.3],[-106.5,31.8],[-103.0,29.0],[-97.2,25.9],[-97.0,28.5],[-94.0,29.7],[-89.5,29.3],[-88.0,30.5],[-84.0,30.0],[-81.8,25.1],[-80.1,25.8],[-81.4,30.7],[-78.5,33.9],[-75.5,35.5],[-75.0,39.0],[-74.0,40.7],[-70.0,41.8],[-67.0,44.8],[-69.0,47.3],[-71.5,45.0],[-75.0,45.0],[-83.0,42.3],[-84.5,46.5],[-89.5,48.0],[-95.2,49.0],[-123.0,49.0]]],
+      CA: [[[-141.0,60.3],[-141.0,69.6],[-128.0,70.2],[-110.0,68.5],[-94.0,68.0],[-82.0,66.0],[-78.0,62.0],[-78.5,53.0],[-70.0,58.5],[-64.0,60.2],[-55.6,52.0],[-60.0,46.0],[-66.5,45.0],[-71.5,45.0],[-75.0,45.0],[-83.0,42.3],[-84.5,46.5],[-89.5,48.0],[-95.2,49.0],[-123.0,49.0],[-128.0,51.0],[-130.0,54.8],[-135.0,59.0]]],
+      MX: [[[-117.1,32.5],[-114.7,31.8],[-110.5,24.0],[-105.5,20.5],[-98.0,16.2],[-92.2,14.5],[-87.0,21.5],[-90.5,21.0],[-91.5,18.5],[-96.0,19.2],[-97.8,22.2],[-97.2,25.9],[-103.0,29.0],[-106.5,31.8],[-111.0,31.3]]],
+      BR: [[[-73.8,-7.3],[-70.0,-4.2],[-67.0,2.0],[-60.0,5.2],[-51.0,4.0],[-48.0,0.0],[-41.0,-2.8],[-35.0,-5.8],[-34.8,-9.0],[-38.5,-13.0],[-40.0,-21.0],[-44.0,-23.0],[-48.5,-26.5],[-52.0,-33.7],[-57.5,-30.2],[-54.5,-25.5],[-58.0,-20.0],[-60.5,-16.0],[-65.5,-10.0],[-70.0,-11.0]]],
+      GB: [[[-5.7,50.1],[-3.0,50.7],[1.7,51.2],[1.7,52.8],[0.0,53.5],[-1.5,55.5],[-3.0,58.6],[-5.5,58.5],[-6.2,56.5],[-4.8,54.8],[-3.0,53.4],[-5.3,51.7],[-3.5,51.3]]],
+      IE: [[[-10.2,51.8],[-8.0,51.9],[-6.2,52.2],[-6.0,53.4],[-6.2,54.4],[-8.3,55.2],[-10.0,54.2],[-9.6,52.8]]],
+      FR: [[[-4.8,48.4],[-1.5,48.6],[2.5,51.0],[8.2,49.0],[7.5,47.5],[6.0,46.2],[7.5,43.8],[5.0,43.3],[3.1,42.4],[-1.8,43.4],[-1.2,46.0]]],
+      DE: [[[6.0,51.0],[8.6,53.9],[9.5,54.8],[14.2,53.9],[14.8,51.0],[12.1,50.3],[13.8,48.6],[10.2,47.4],[7.5,47.5],[8.2,49.0],[6.1,49.5]]],
+      NL: [[[3.4,51.4],[4.8,53.0],[7.1,53.2],[7.0,51.8],[5.8,50.8],[4.2,51.4]]],
+      BE: [[[2.5,51.1],[5.0,51.5],[6.1,50.3],[5.8,49.5],[3.2,50.5]]],
+      CH: [[[6.0,46.2],[7.5,47.5],[9.6,47.5],[10.5,46.6],[9.0,45.8],[7.0,45.9]]],
+      AT: [[[9.6,47.5],[12.8,47.8],[13.8,48.6],[16.9,48.7],[17.0,47.7],[16.0,46.8],[13.7,46.5],[10.5,46.6]]],
+      ES: [[[-9.3,43.0],[-7.0,43.5],[-1.8,43.4],[3.1,42.4],[0.5,40.5],[-0.5,38.0],[-5.6,36.0],[-7.4,37.2],[-7.0,41.8],[-9.0,42.0]]],
+      IT: [[[6.7,45.9],[10.5,46.6],[13.7,46.5],[13.8,45.6],[12.3,45.4],[13.5,43.6],[16.0,41.9],[18.5,40.1],[16.5,38.8],[15.6,38.0],[13.5,41.2],[10.3,43.8],[8.9,44.4],[7.5,43.8]]],
+      SE: [[[11.1,58.9],[12.0,61.5],[15.0,65.0],[20.5,69.0],[24.1,65.8],[21.5,64.5],[17.8,60.5],[19.0,59.3],[16.3,56.2],[13.0,55.4],[11.9,57.7]]],
+      NO: [[[5.0,60.0],[5.2,62.0],[10.5,64.5],[15.5,68.5],[20.0,70.0],[28.0,71.1],[31.0,70.0],[28.5,69.0],[20.5,69.0],[15.0,65.0],[12.0,61.5],[11.1,58.9],[8.0,58.0],[5.5,58.8]]],
+      FI: [[[20.5,69.0],[28.0,70.0],[30.0,66.0],[31.2,62.8],[27.8,60.5],[22.5,60.0],[21.2,62.5],[25.0,65.5],[24.1,65.8]]],
+      DK: [[[8.1,55.0],[8.3,57.1],[10.6,57.7],[10.9,56.1],[12.6,55.7],[12.0,54.8],[9.5,54.8]]],
+      PL: [[[14.2,53.9],[18.8,54.5],[22.8,54.4],[24.0,51.2],[22.7,49.0],[18.8,49.5],[14.8,51.0]]],
+      TR: [[[26.1,40.0],[29.0,41.2],[35.0,42.0],[41.5,41.5],[44.8,39.7],[44.0,37.2],[36.2,36.8],[32.8,36.0],[27.2,37.0]]],
+      KZ: [[[46.5,46.0],[49.0,50.5],[55.0,51.2],[61.0,53.8],[69.0,55.4],[76.0,54.5],[85.0,50.5],[87.3,49.2],[83.0,47.0],[80.5,44.5],[79.5,42.3],[71.0,42.8],[66.0,40.5],[60.0,45.0],[55.5,45.5],[53.0,41.5],[50.2,44.5],[51.5,46.8]]],
+      CN: [[[73.6,39.5],[80.5,44.5],[87.3,49.2],[96.0,43.0],[105.0,42.0],[115.0,45.5],[121.0,53.3],[134.8,48.4],[130.5,42.5],[124.2,40.0],[121.5,38.9],[117.8,39.0],[122.5,37.4],[119.5,34.5],[121.8,31.2],[120.5,27.0],[114.2,22.3],[108.0,21.5],[102.0,22.5],[98.0,24.0],[97.5,28.0],[91.5,27.8],[86.0,28.0],[79.0,32.5],[75.0,36.5]]],
+      HK: [[[113.8,22.2],[114.4,22.2],[114.4,22.6],[113.8,22.6]]],
+      TW: [[[120.1,22.6],[120.8,21.9],[121.6,23.2],[122.0,25.1],[121.2,25.2],[120.3,24.1]]],
+      KR: [[[126.1,34.6],[129.0,35.1],[129.4,37.0],[128.4,38.6],[126.2,37.8],[126.4,36.0]]],
+      JP: [[[130.0,31.2],[131.5,33.5],[135.5,34.0],[139.8,35.0],[140.8,36.0],[141.5,40.5],[140.0,41.5],[138.0,37.8],[135.0,35.6],[131.0,34.0]],[[140.0,42.0],[143.0,42.0],[145.5,43.3],[144.0,44.5],[141.6,45.4],[140.2,43.3]]],
+      IN: [[[68.2,23.6],[70.5,27.0],[74.0,32.5],[77.5,35.5],[79.0,32.5],[80.5,29.0],[88.2,27.5],[92.0,27.8],[97.0,28.0],[94.5,24.0],[92.5,22.5],[88.5,21.6],[85.0,19.5],[80.3,13.0],[77.5,8.1],[74.8,13.0],[72.8,19.0],[72.0,21.5],[69.0,22.3]]],
+      SG: [[[103.5,1.1],[104.2,1.1],[104.2,1.6],[103.5,1.6]]],
+      AU: [[[113.5,-22.0],[122.2,-17.9],[130.8,-12.4],[136.8,-12.5],[136.0,-15.5],[142.5,-10.7],[146.0,-17.5],[153.6,-28.2],[150.0,-37.5],[141.0,-38.0],[135.5,-34.8],[128.0,-32.0],[115.0,-34.3],[113.5,-26.0]]],
+      NZ: [[[166.5,-46.2],[170.5,-45.8],[174.0,-41.3],[171.5,-41.5],[167.0,-45.0]],[[173.0,-35.0],[178.5,-37.7],[175.5,-41.4],[173.5,-39.2]]],
+      SA: [[[34.9,29.5],[39.0,32.0],[48.0,29.2],[50.2,26.2],[51.5,24.2],[55.6,22.5],[52.0,19.0],[43.5,16.5],[41.0,18.0],[39.0,21.5],[36.5,26.0]]],
+      AE: [[[51.5,24.2],[54.5,24.5],[56.3,25.8],[56.0,24.0],[55.0,22.8],[52.5,23.0]]],
+      IL: [[[34.3,31.3],[34.9,29.5],[35.6,33.2],[35.1,33.1],[34.7,32.0]]],
+      ZA: [[[16.5,-28.6],[20.0,-26.5],[25.5,-25.5],[29.5,-22.2],[32.8,-26.9],[31.0,-29.9],[25.6,-34.0],[18.4,-34.3],[17.8,-31.5]]],
+      ID: [[[95.3,5.5],[99.0,3.5],[105.8,-5.9],[103.5,-5.5],[96.5,2.0]],[[105.5,-6.1],[114.5,-8.3],[114.4,-7.7],[106.0,-5.9]],[[109.0,1.5],[118.5,4.2],[117.5,-3.8],[111.5,-3.2]],[[131.0,-1.5],[141.0,-2.6],[141.0,-8.5],[135.5,-4.5]]],
+      TH: [[[98.0,19.5],[101.0,20.4],[105.5,15.3],[102.5,12.5],[100.5,13.5],[99.0,10.0],[100.2,6.5],[98.5,8.0],[98.5,14.5]]],
+      MY: [[[100.0,6.5],[102.2,6.2],[104.2,1.5],[101.0,3.0]],[[109.8,1.6],[115.5,5.0],[118.8,6.5],[118.2,4.3],[114.5,1.5]]]
+    };
+
+    // Фоновые континенты (для узнаваемого контекста карты при любом масштабе)
+    const WORLD_BG_POLYS = [
+      // Alaska (фон, чтобы авто-зум США держал континентальные штаты крупным планом)
+      [[-166.0,60.0],[-165.0,66.0],[-156.5,71.3],[-141.0,69.6],[-141.0,60.3],[-151.0,59.5],[-161.0,56.0]],
+      // Greenland
+      [[-52.0,60.0],[-44.0,60.0],[-22.0,70.0],[-18.0,81.5],[-48.0,83.0],[-72.0,77.0],[-56.0,68.0]],
+      // Russia
+      [[28.0,60.0],[31.0,70.0],[45.0,68.0],[68.0,73.0],[105.0,77.0],[140.0,73.0],[178.0,66.0],[162.0,55.0],[142.0,54.0],[135.0,44.0],[130.5,42.5],[121.0,53.3],[115.0,50.0],[96.0,50.0],[87.3,49.2],[85.0,50.5],[76.0,54.5],[69.0,55.4],[61.0,53.8],[55.0,51.2],[49.0,50.5],[46.5,46.0],[39.0,45.0],[36.0,51.0],[31.0,56.0]],
+      // South America rest
+      [[-81.0,-5.0],[-78.0,9.0],[-62.0,10.5],[-52.0,4.0],[-60.0,5.2],[-67.0,2.0],[-70.0,-4.2],[-73.8,-7.3],[-70.0,-11.0],[-65.5,-10.0],[-60.5,-16.0],[-58.0,-20.0],[-54.5,-25.5],[-57.5,-30.2],[-52.0,-33.7],[-58.0,-38.0],[-66.0,-55.0],[-75.0,-52.0],[-71.5,-30.0],[-71.0,-18.0]],
+      // Africa (north + central + east)
+      [[-17.0,15.0],[-13.0,28.0],[-6.0,35.8],[10.5,37.0],[25.0,31.5],[32.5,31.2],[43.5,12.0],[51.2,11.5],[41.0,-2.0],[40.5,-15.0],[35.0,-24.0],[32.8,-26.9],[29.5,-22.2],[25.5,-25.5],[20.0,-26.5],[16.5,-28.6],[12.0,-16.0],[9.0,4.0],[-8.0,5.0]],
+      // Eastern Europe & Balkans
+      [[14.0,46.0],[17.0,48.7],[24.0,51.2],[24.0,56.0],[28.0,60.0],[36.0,51.0],[39.0,45.0],[29.0,41.2],[23.0,37.5],[19.5,40.5]],
+      // Middle East & Central Asia
+      [[35.5,33.2],[44.0,37.2],[48.0,39.0],[53.0,41.5],[60.0,45.0],[66.0,40.5],[71.0,42.8],[73.6,39.5],[74.0,32.5],[70.5,27.0],[66.0,25.0],[56.5,25.5],[48.0,29.2],[39.0,32.0]],
+      // Mongolia & SE Asia mainland
+      [[87.3,49.2],[96.0,50.0],[115.0,50.0],[115.0,45.5],[105.0,42.0],[96.0,43.0]],
+      [[92.5,22.5],[98.0,24.0],[108.0,21.5],[109.2,12.5],[105.0,8.5],[102.5,12.5],[98.5,14.5],[94.5,16.5]]
+    ];
+
     function drawRoundRect(ctx, x, y, w, h, r) {
       const rad = Math.min(r, w / 2, h / 2);
       ctx.beginPath();
@@ -1679,7 +1780,7 @@
     }
 
     function drawWrappedText(ctx, text, x, y, maxW, lineH, maxLines = 2) {
-      const words = String(text || "").split(/\s+/);
+      const words = String(text || "").trim().split(/\s+/).filter(Boolean);
       let line = "";
       let lineCount = 0;
       for (let i = 0; i < words.length; i++) {
@@ -1687,8 +1788,12 @@
         if (ctx.measureText(test).width > maxW && line) {
           lineCount++;
           if (lineCount >= maxLines) {
-            ctx.fillText(line.slice(0, -1) + "…", x, y);
-            return;
+            let trimmed = line;
+            while (trimmed.length > 3 && ctx.measureText(trimmed + "…").width > maxW) {
+              trimmed = trimmed.slice(0, -1);
+            }
+            ctx.fillText(trimmed + "…", x, y);
+            return y + lineH;
           }
           ctx.fillText(line, x, y);
           line = words[i];
@@ -1697,20 +1802,17 @@
           line = test;
         }
       }
-      if (line) ctx.fillText(line, x, y);
+      if (line) {
+        ctx.fillText(line, x, y);
+        return y + lineH;
+      }
+      return y;
     }
 
-    function generateShareCardCanvas(data) {
+    function drawSlideChrome(ctx, data, slideNum, totalSlides, headerSubtitle) {
       const W = 1080, H = 1350;
-      const canvas = document.createElement("canvas");
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext("2d");
-
       const m = data.metrics;
-      const hp = data.health_passport || { score: 0, archetype: "Портфель", subtitle: "", axes: [] };
       const bench = data.benchmark || { label: "S&P 500", short: "S&P 500" };
-      const rec = data.recovery || {};
       const pLbl = m.period_label || "5л";
 
       const bgGrad = ctx.createLinearGradient(0, 0, W, H);
@@ -1739,7 +1841,7 @@
         ctx.drawImage(logoImg, logoX - logoR * 1.07, logoY - logoR * 1.07, logoR * 2.14, logoR * 2.14);
       } else {
         ctx.fillStyle = "#f5c04a";
-        ctx.font = "800 50px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.font = `800 50px ${SHARE_FONT}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText("₸", logoX, logoY + 3);
@@ -1755,17 +1857,17 @@
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "#ffffff";
-      ctx.font = "800 42px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
-      ctx.fillText("РЕНТГЕН ПОРТФЕЛЯ", 190, 115);
+      ctx.font = `800 40px ${SHARE_FONT}`;
+      ctx.fillText("РЕНТГЕН ПОРТФЕЛЯ", 190, 114);
 
       ctx.fillStyle = "#f5c04a";
-      ctx.font = "700 25px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
-      ctx.fillText("«От тенге к миллионам»", 190, 154);
+      ctx.font = `700 24px ${SHARE_FONT}`;
+      ctx.fillText(headerSubtitle || "«От тенге к миллионам»", 190, 152);
 
       const badgeTxt = `vs ${bench.short} · ${pLbl}`;
-      ctx.font = "700 22px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
-      const bw = ctx.measureText(badgeTxt).width + 38;
-      drawRoundRect(ctx, W - 60 - bw, 94, bw, 48, 24);
+      ctx.font = `700 21px ${SHARE_FONT}`;
+      const bw = ctx.measureText(badgeTxt).width + 36;
+      drawRoundRect(ctx, W - 60 - bw, 92, bw, 46, 23);
       ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
       ctx.fill();
       ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
@@ -1773,7 +1875,41 @@
       ctx.stroke();
       ctx.fillStyle = "#bae6fd";
       ctx.textAlign = "center";
-      ctx.fillText(badgeTxt, W - 60 - bw / 2, 126);
+      ctx.fillText(badgeTxt, W - 60 - bw / 2, 122);
+
+      ctx.beginPath();
+      ctx.moveTo(60, 1255);
+      ctx.lineTo(W - 60, 1255);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#8b95a5";
+      ctx.font = `600 20px ${SHARE_FONT}`;
+      ctx.fillText("Не является ИИР · Исторические данные", 60, 1298);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#f5c04a";
+      ctx.font = `800 21px ${SHARE_FONT}`;
+      ctx.fillText(`«От тенге к миллионам» · ${slideNum}/${totalSlides}`, W - 60, 1298);
+    }
+
+    // СЛАЙД 1: Паспорт здоровья, 4 ключевых KPI и состав портфеля
+    function generateSlide1Canvas(data) {
+      const W = 1080, H = 1350;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      const m = data.metrics;
+      const hp = data.health_passport || { score: 0, archetype: "Портфель", subtitle: "", axes: [] };
+      const bench = data.benchmark || { label: "S&P 500", short: "S&P 500" };
+      const rec = data.recovery || {};
+      const pLbl = m.period_label || "5л";
+
+      drawSlideChrome(ctx, data, 1, 4, "«От тенге к миллионам» · Паспорт");
 
       drawRoundRect(ctx, 60, 215, W - 120, 325, 28);
       ctx.fillStyle = "rgba(11, 27, 36, 0.84)";
@@ -1784,26 +1920,26 @@
 
       ctx.textAlign = "left";
       ctx.fillStyle = "#38bdf8";
-      ctx.font = "800 20px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.font = `800 20px ${SHARE_FONT}`;
       ctx.fillText("ПАСПОРТ ЗДОРОВЬЯ", 100, 268);
 
       ctx.fillStyle = "#ffffff";
-      ctx.font = "800 40px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.font = `800 40px ${SHARE_FONT}`;
       ctx.fillText(hp.archetype || "Портфель", 100, 325);
 
       const scoreColor = hp.score >= 75 ? "#22c55e" : (hp.score >= 55 ? "#38bdf8" : "#f59e0b");
-      drawRoundRect(ctx, 100, 352, 260, 56, 14);
+      drawRoundRect(ctx, 100, 352, 265, 56, 14);
       ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
       ctx.fill();
       ctx.fillStyle = "#94a3b8";
-      ctx.font = "700 22px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.font = `700 22px ${SHARE_FONT}`;
       ctx.fillText("Индекс:", 122, 388);
       ctx.fillStyle = scoreColor;
-      ctx.font = "900 30px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.font = `900 30px ${SHARE_FONT}`;
       ctx.fillText(`${hp.score} / 100`, 220, 390);
 
       ctx.fillStyle = "#cbd5e1";
-      ctx.font = "500 23px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.font = `500 23px ${SHARE_FONT}`;
       drawWrappedText(ctx, hp.subtitle || "", 100, 452, 520, 32, 2);
 
       if (hp.axes && hp.axes.length === 5) {
@@ -1850,7 +1986,7 @@
         ctx.lineWidth = 3.5;
         ctx.stroke();
 
-        ctx.font = "700 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.font = `700 18px ${SHARE_FONT}`;
         ctx.fillStyle = "#94a3b8";
         hp.axes.forEach((a, i) => {
           const [lx, ly] = rPt(i, 1.28);
@@ -1861,7 +1997,7 @@
 
       const kpis = [
         {
-          title: `ДОХОДНОСТЬ (${pLbl} CAGR)`,
+          title: `ИСТОРИЧЕСКАЯ ДОХОДНОСТЬ (${pLbl})`,
           val: `${m.cagr_pct > 0 ? "+" : ""}${m.cagr_pct}%`,
           sub: `${bench.short}: ${m.bench_cagr_pct > 0 ? "+" : ""}${m.bench_cagr_pct}% · Альфа ${m.alpha_pct > 0 ? "+" : ""}${m.alpha_pct}%`,
           color: m.cagr_pct >= 0 ? "#22c55e" : "#ef4444",
@@ -1903,16 +2039,16 @@
 
         ctx.textAlign = "left";
         ctx.fillStyle = "#8b95a5";
-        ctx.font = "700 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
-        ctx.fillText(k.title, x + 28, y + 40);
+        ctx.font = `700 17px ${SHARE_FONT}`;
+        ctx.fillText(k.title, x + 26, y + 40);
 
         ctx.fillStyle = k.color;
-        ctx.font = "900 48px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
-        ctx.fillText(k.val, x + 28, y + 98);
+        ctx.font = `900 48px ${SHARE_FONT}`;
+        ctx.fillText(k.val, x + 26, y + 98);
 
         ctx.fillStyle = "#cbd5e1";
-        ctx.font = "600 19px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
-        ctx.fillText(k.sub, x + 28, y + 130);
+        ctx.font = `600 18.5px ${SHARE_FONT}`;
+        ctx.fillText(k.sub, x + 26, y + 130);
       });
 
       const compY = 910;
@@ -1925,12 +2061,12 @@
 
       ctx.textAlign = "left";
       ctx.fillStyle = "#38bdf8";
-      ctx.font = "800 20px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.font = `800 20px ${SHARE_FONT}`;
       ctx.fillText("СОСТАВ ПОРТФЕЛЯ (В %)", 96, compY + 46);
 
       ctx.textAlign = "right";
       ctx.fillStyle = "#94a3b8";
-      ctx.font = "700 20px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+      ctx.font = `700 20px ${SHARE_FONT}`;
       ctx.fillText(`Эфф. активов: ${m.effective_n} из ${m.actual_n}`, W - 96, compY + 46);
 
       const posSorted = [...data.positions].sort((a, b) => b.weight_pct - a.weight_pct);
@@ -1942,7 +2078,7 @@
         const ry = compY + 94 + idx * 44;
         ctx.textAlign = "left";
         ctx.fillStyle = "#f8fafc";
-        ctx.font = "800 24px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.font = `800 24px ${SHARE_FONT}`;
         ctx.fillText(p.ticker, 96, ry);
 
         drawRoundRect(ctx, barStartX, ry - 18, barMaxW, 18, 9);
@@ -1959,33 +2095,609 @@
 
         ctx.textAlign = "right";
         ctx.fillStyle = "#f8fafc";
-        ctx.font = "800 24px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.font = `800 24px ${SHARE_FONT}`;
         ctx.fillText(`${p.weight_pct}%`, W - 96, ry);
       });
 
       if (posSorted.length > 5) {
         ctx.textAlign = "center";
         ctx.fillStyle = "#8b95a5";
-        ctx.font = "600 18px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
+        ctx.font = `600 18px ${SHARE_FONT}`;
         ctx.fillText(`+ ещё ${posSorted.length - 5} поз. в портфеле`, W / 2, compY + 302);
       }
 
-      ctx.beginPath();
-      ctx.moveTo(60, 1255);
-      ctx.lineTo(W - 60, 1255);
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+      return canvas;
+    }
+
+    // СЛАЙД 2: Ключевые метрики + Главная сила / Слепое пятно + Разбор простыми словами
+    function generateSlide2Canvas(data) {
+      const W = 1080, H = 1350;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      const m = data.metrics;
+      const bench = data.benchmark || { label: "S&P 500", short: "S&P 500" };
+      const ex = data.explanations || {};
+      const ai = data.ai_review || null;
+
+      drawSlideChrome(ctx, data, 2, 4, "«От тенге к миллионам» · Метрики и выводы");
+
+      const esVal = Number(m.expected_shortfall_95_pct) || 0;
+      const tiles = [
+        {
+          title: "ЭФФЕКТИВНОЕ ЧИСЛО АКТИВОВ",
+          val: `${m.effective_n} из ${m.actual_n}`,
+          sub: "реально независимых ставок",
+          color: "#38bdf8",
+        },
+        {
+          title: "РОСТ / ПАДЕНИЕ (CAPTURE)",
+          val: `${m.upside_capture_pct}% / ${m.downside_capture_pct}%`,
+          sub: `к ${bench.short} в +/- месяцы`,
+          color: m.upside_capture_pct >= m.downside_capture_pct ? "#22c55e" : "#f59e0b",
+        },
+        {
+          title: "ГОДОВАЯ ВОЛАТИЛЬНОСТЬ",
+          val: `${m.volatility_pct}%`,
+          sub: `${bench.short}: ${m.bench_volatility_pct}% / год`,
+          color: m.volatility_pct <= m.bench_volatility_pct ? "#22c55e" : "#f59e0b",
+        },
+        {
+          title: `КОРРЕЛЯЦИЯ С ${bench.short.toUpperCase()}`,
+          val: m.correlation.toFixed(2),
+          sub: "синхронность с эталоном",
+          color: "#38bdf8",
+        },
+        {
+          title: "СКВОЗНАЯ ДОЛЯ TECH",
+          val: `${m.effective_tech_pct}%`,
+          sub: "S&P 500: ~32% (с учётом ETF)",
+          color: m.effective_tech_pct >= 48 ? "#f59e0b" : "#14b8a6",
+        },
+        {
+          title: "EXPECTED SHORTFALL (95%)",
+          val: `${esVal > 0 ? "+" : ""}${esVal}%`,
+          sub: "средний результат худших 5% мес.",
+          color: esVal < -0.05 ? "#ef4444" : "#22c55e",
+        },
+      ];
+
+      const tW = (W - 120 - 22) / 2;
+      const tH = 112;
+      tiles.forEach((t, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const x = 60 + col * (tW + 22);
+        const y = 215 + row * (tH + 16);
+
+        drawRoundRect(ctx, x, y, tW, tH, 20);
+        ctx.fillStyle = "rgba(17, 24, 32, 0.88)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#8b95a5";
+        ctx.font = `700 15.5px ${SHARE_FONT}`;
+        ctx.fillText(t.title, x + 22, y + 32);
+
+        ctx.fillStyle = t.color;
+        ctx.font = `900 34px ${SHARE_FONT}`;
+        ctx.fillText(t.val, x + 22, y + 73);
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = `600 16.5px ${SHARE_FONT}`;
+        ctx.fillText(t.sub, x + 22, y + 99);
+      });
+
+      const blocks = (ai && ai.strength && ai.blind_spot)
+        ? [
+            { title: "ГЛАВНАЯ СИЛА ПОРТФЕЛЯ", text: ai.strength, accent: "#22c55e" },
+            { title: "ГЛАВНОЕ СЛЕПОЕ ПЯТНО", text: ai.blind_spot, accent: "#f59e0b" },
+            { title: "РАЗБОР ПРОСТЫМИ СЛОВАМИ", text: ex.verdict || ex.beta || "", accent: "#38bdf8" },
+          ]
+        : [
+            { title: "РЕАКЦИЯ НА ДВИЖЕНИЕ РЫНКА", text: ex.beta || "", accent: "#38bdf8" },
+            { title: "КОНЦЕНТРАЦИЯ И РИСК", text: ex.concentration || "", accent: "#f59e0b" },
+            { title: "ИТОГОВЫЙ ВЫВОД (RISK-ADJUSTED)", text: ex.verdict || ex.tech_breadth || "", accent: "#14b8a6" },
+          ];
+
+      const panelY = 605;
+      const panelH = 620;
+      drawRoundRect(ctx, 60, panelY, W - 120, panelH, 26);
+      ctx.fillStyle = "rgba(11, 27, 36, 0.86)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const innerPadX = 92;
+      const innerW = W - innerPadX * 2;
+      const boxH = 174;
+      const boxGap = 18;
+
+      blocks.forEach((b, idx) => {
+        const by = panelY + 30 + idx * (boxH + boxGap);
+        drawRoundRect(ctx, innerPadX, by, innerW, boxH, 18);
+        ctx.fillStyle = "rgba(7, 15, 22, 0.78)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Цветная левая полоска
+        drawRoundRect(ctx, innerPadX, by, 7, boxH, 4);
+        ctx.fillStyle = b.accent;
+        ctx.fill();
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = b.accent;
+        ctx.font = `800 18px ${SHARE_FONT}`;
+        ctx.fillText(b.title, innerPadX + 26, by + 35);
+
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = `500 20.5px ${SHARE_FONT}`;
+        drawWrappedText(ctx, b.text, innerPadX + 26, by + 68, innerW - 46, 29, 4);
+      });
+
+      return canvas;
+    }
+
+    // СЛАЙД 3: Стресс-тест по кризисам и главные источники риска
+    function generateSlide3Canvas(data) {
+      const W = 1080, H = 1350;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      const bench = data.benchmark || { label: "S&P 500", short: "S&P 500" };
+      const crises = Array.isArray(data.crises) ? data.crises : [];
+      const corr = data.correlations || { twins: [] };
+
+      drawSlideChrome(ctx, data, 3, 4, "«От тенге к миллионам» · Кризисы и риски");
+
+      // Верхний блок: Стресс-тест по кризисам
+      const cPanelY = 215, cPanelH = 595;
+      drawRoundRect(ctx, 60, cPanelY, W - 120, cPanelH, 26);
+      ctx.fillStyle = "rgba(17, 24, 32, 0.88)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
       ctx.lineWidth = 2;
       ctx.stroke();
 
       ctx.textAlign = "left";
-      ctx.fillStyle = "#8b95a5";
-      ctx.font = "600 20px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
-      ctx.fillText("Не является ИИР · Исторические данные", 60, 1298);
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = `800 20px ${SHARE_FONT}`;
+      ctx.fillText("СТРЕСС-ТЕСТ ПО ИСТОРИЧЕСКИМ КРИЗИСАМ", 96, cPanelY + 48);
 
+      if (!crises.length) {
+        ctx.fillStyle = "#8b95a5";
+        ctx.font = `600 22px ${SHARE_FONT}`;
+        ctx.fillText("Недостаточно исторических данных для расчёта кризисов.", 96, cPanelY + 120);
+      } else {
+        const rowH = 124;
+        const barX = 275;
+        const barW = 570;
+
+        crises.slice(0, 4).forEach((c, idx) => {
+          const ry = cPanelY + 95 + idx * rowH;
+          const bDd = c.benchmark_dd_pct != null ? c.benchmark_dd_pct : c.sp500_dd_pct;
+          const bName = c.benchmark_label || bench.short;
+          const pAbs = Math.min(100, Math.abs(c.portfolio_dd_pct));
+          const bAbs = Math.min(100, Math.abs(bDd));
+          const worse = c.portfolio_dd_pct < bDd;
+
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = `700 22px ${SHARE_FONT}`;
+          ctx.fillText(c.name, 96, ry);
+
+          const tags = [];
+          if (c.used_proxy) tags.push("через прокси");
+          if (c.bench_fallback) tags.push("эталон: S&P 500");
+          if (tags.length) {
+            ctx.textAlign = "right";
+            ctx.fillStyle = "#8b95a5";
+            ctx.font = `600 17px ${SHARE_FONT}`;
+            ctx.fillText(tags.join(" · "), W - 96, ry);
+          }
+
+          // Портфель
+          const pBarY = ry + 26;
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#cbd5e1";
+          ctx.font = `600 19px ${SHARE_FONT}`;
+          ctx.fillText("Портфель", 96, pBarY + 6);
+
+          drawRoundRect(ctx, barX, pBarY - 10, barW, 18, 9);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+          ctx.fill();
+
+          const pFill = Math.max(10, (pAbs / 100) * barW);
+          drawRoundRect(ctx, barX, pBarY - 10, pFill, 18, 9);
+          ctx.fillStyle = worse ? "#ef4444" : "#f59e0b";
+          ctx.fill();
+
+          ctx.textAlign = "right";
+          ctx.fillStyle = worse ? "#f87171" : "#fbbf24";
+          ctx.font = `800 22px ${SHARE_FONT}`;
+          ctx.fillText(`${c.portfolio_dd_pct}%`, W - 96, pBarY + 7);
+
+          // Эталон
+          const bBarY = ry + 62;
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#8b95a5";
+          ctx.font = `600 19px ${SHARE_FONT}`;
+          ctx.fillText(bName, 96, bBarY + 6);
+
+          drawRoundRect(ctx, barX, bBarY - 10, barW, 18, 9);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+          ctx.fill();
+
+          const bFill = Math.max(10, (bAbs / 100) * barW);
+          drawRoundRect(ctx, barX, bBarY - 10, bFill, 18, 9);
+          ctx.fillStyle = "#64748b";
+          ctx.fill();
+
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = `700 21px ${SHARE_FONT}`;
+          ctx.fillText(`${bDd}%`, W - 96, bBarY + 7);
+
+          if (idx < Math.min(4, crises.length) - 1) {
+            ctx.beginPath();
+            ctx.moveTo(96, ry + 94);
+            ctx.lineTo(W - 96, ry + 94);
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        });
+      }
+
+      // Нижний блок: Главные источники риска
+      const rPanelY = 835, rPanelH = 390;
+      drawRoundRect(ctx, 60, rPanelY, W - 120, rPanelH, 26);
+      ctx.fillStyle = "rgba(11, 27, 36, 0.86)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#f59e0b";
+      ctx.font = `800 20px ${SHARE_FONT}`;
+      ctx.fillText("ГЛАВНЫЕ ИСТОЧНИКИ РИСКА (ВКЛАД В ВОЛАТИЛЬНОСТЬ)", 96, rPanelY + 48);
+
+      const riskTop = [...(data.positions || [])]
+        .sort((a, b) => (b.risk_contrib_pct - a.risk_contrib_pct) || (b.weight_pct - a.weight_pct))
+        .slice(0, 4);
+
+      riskTop.forEach((p, idx) => {
+        const py = rPanelY + 100 + idx * 62;
+        const overRisk = !p.is_cash && p.risk_contrib_pct > p.weight_pct * 1.3;
+        const barCol = p.is_cash ? "#22c55e" : (overRisk ? "#f59e0b" : "#38bdf8");
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `800 23px ${SHARE_FONT}`;
+        ctx.fillText(p.ticker, 96, py);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = `600 17px ${SHARE_FONT}`;
+        ctx.fillText(`вес ${p.weight_pct}% · ${p.factor}`, 96, py + 24);
+
+        const bx = 430, bw = 420;
+        drawRoundRect(ctx, bx, py - 14, bw, 18, 9);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+        ctx.fill();
+
+        const fw = Math.max(10, (Math.min(100, Math.max(0, p.risk_contrib_pct)) / 100) * bw);
+        drawRoundRect(ctx, bx, py - 14, fw, 18, 9);
+        ctx.fillStyle = barCol;
+        ctx.fill();
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = barCol;
+        ctx.font = `800 24px ${SHARE_FONT}`;
+        ctx.fillText(`${p.risk_contrib_pct}% риска`, W - 96, py + 2);
+      });
+
+      const twinsTxt = (corr.twins && corr.twins.length)
+        ? "Синхронные пары (двойники): " + corr.twins.slice(0, 2).map(x => `${x.a}↔${x.b} (${x.corr.toFixed(2)})`).join(", ")
+        : "Явных пар-двойников (корр. ≥ 0.72) не обнаружено — бумаги дополняют друг друга.";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = `600 18px ${SHARE_FONT}`;
+      drawWrappedText(ctx, twinsTxt, 96, rPanelY + 358, W - 192, 24, 1);
+
+      return canvas;
+    }
+
+    // Вспомогательная функция: рисует векторную карту мира с авто-зумом по активным странам
+    function drawPortfolioWorldMap(ctx, x, y, w, h, countriesList) {
+      const activeMap = {};
+      let maxPct = 1;
+      (countriesList || []).forEach(c => {
+        const code = String(c.code || "").toUpperCase();
+        const pct = Number(c.pct) || 0;
+        if (code && pct > 0 && WORLD_COUNTRY_POLYS[code]) {
+          activeMap[code] = pct;
+          if (pct > maxPct) maxPct = pct;
+        }
+      });
+
+      const activeCodes = Object.keys(activeMap);
+      let minLon = 180, maxLon = -180, minLat = 90, maxLat = -90;
+
+      if (activeCodes.length > 0) {
+        activeCodes.forEach(code => {
+          const polys = WORLD_COUNTRY_POLYS[code];
+          polys.forEach(ring => {
+            ring.forEach(([lon, lat]) => {
+              if (lon < minLon) minLon = lon;
+              if (lon > maxLon) maxLon = lon;
+              if (lat < minLat) minLat = lat;
+              if (lat > maxLat) maxLat = lat;
+            });
+          });
+        });
+
+        // Добавляем поля вокруг активных стран и минимальный масштаб, чтобы одиночная страна смотрелась красиво
+        let lonSpan = Math.max(38, (maxLon - minLon) * 1.38);
+        let latSpan = Math.max(22, (maxLat - minLat) * 1.45);
+        const midLon = (minLon + maxLon) / 2;
+        const midLat = Math.max(-40, Math.min(58, (minLat + maxLat) / 2));
+
+        minLon = Math.max(-165, midLon - lonSpan / 2);
+        maxLon = Math.min(175, midLon + lonSpan / 2);
+        minLat = Math.max(-55, midLat - latSpan / 2);
+        maxLat = Math.min(76, midLat + latSpan / 2);
+      } else {
+        minLon = -140; maxLon = 165; minLat = -48; maxLat = 70;
+      }
+
+      const midLatRad = ((minLat + maxLat) / 2) * Math.PI / 180;
+      const cosLat = Math.max(0.45, Math.cos(midLatRad));
+      const worldW = (maxLon - minLon) * cosLat;
+      const worldH = (maxLat - minLat);
+      const scale = Math.min((w - 28) / worldW, (h - 24) / worldH);
+      const usedW = worldW * scale;
+      const usedH = worldH * scale;
+      const offX = x + (w - usedW) / 2;
+      const offY = y + (h - usedH) / 2;
+
+      const project = (lon, lat) => [
+        offX + (lon - minLon) * cosLat * scale,
+        offY + (maxLat - lat) * scale
+      ];
+
+      ctx.save();
+      drawRoundRect(ctx, x, y, w, h, 20);
+      ctx.fillStyle = "#06151d";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.20)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.clip();
+
+      // Лёгкая координатная сетка
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.06)";
+      ctx.lineWidth = 1;
+      for (let lon = -150; lon <= 180; lon += 30) {
+        const [gx] = project(lon, 0);
+        if (gx >= x && gx <= x + w) {
+          ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y + h); ctx.stroke();
+        }
+      }
+      for (let lat = -60; lat <= 75; lat += 20) {
+        const [, gy] = project(0, lat);
+        if (gy >= y && gy <= y + h) {
+          ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); ctx.stroke();
+        }
+      }
+
+      const drawPoly = (ring, fill, stroke, lw = 1) => {
+        if (!ring || ring.length < 3) return;
+        ctx.beginPath();
+        ring.forEach(([lon, lat], idx) => {
+          const [px, py] = project(lon, lat);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lw;
+          ctx.stroke();
+        }
+      };
+
+      // 1. Фоновые континенты
+      WORLD_BG_POLYS.forEach(ring => drawPoly(ring, "rgba(148, 163, 184, 0.13)", "rgba(148, 163, 184, 0.16)", 1));
+
+      // 2. Неактивные страны из справочника
+      Object.entries(WORLD_COUNTRY_POLYS).forEach(([code, polys]) => {
+        if (activeMap[code]) return;
+        polys.forEach(ring => drawPoly(ring, "rgba(148, 163, 184, 0.14)", "rgba(148, 163, 184, 0.20)", 1));
+      });
+
+      // 3. Активные страны с градиентной интенсивностью по доле
+      activeCodes.forEach(code => {
+        const pct = activeMap[code];
+        const ratio = Math.sqrt(Math.min(1, pct / maxPct));
+        const alpha = (0.34 + ratio * 0.56).toFixed(2);
+        const fill = pct >= 25 ? `rgba(56, 189, 248, ${alpha})` : `rgba(20, 184, 166, ${alpha})`;
+        WORLD_COUNTRY_POLYS[code].forEach(ring => drawPoly(ring, fill, "#7dd3fc", 2));
+      });
+
+      // 4. Светящиеся маркеры в центроидах топ-6 стран (чтобы были заметны даже малые страны вроде TW, KR, SG, CH)
+      const topMarkers = (countriesList || []).filter(c => activeMap[c.code]).slice(0, 6);
+      topMarkers.forEach(c => {
+        const ring = WORLD_COUNTRY_POLYS[c.code][0];
+        let sx = 0, sy = 0;
+        ring.forEach(([lon, lat]) => { sx += lon; sy += lat; });
+        const [cx, cy] = project(sx / ring.length, sy / ring.length);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(253, 224, 71, 0.26)";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#fde047";
+        ctx.fill();
+      });
+
+      if (!activeCodes.length) {
+        drawRoundRect(ctx, x + w / 2 - 260, y + h / 2 - 28, 520, 56, 14);
+        ctx.fillStyle = "rgba(7, 25, 33, 0.88)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = `700 20px ${SHARE_FONT}`;
+        ctx.fillText("География акций не задана (Кэш / Защита)", x + w / 2, y + h / 2 + 7);
+      }
+
+      ctx.restore();
+    }
+
+    // СЛАЙД 4: Сквозные сектора (с учётом ETF) и География бизнеса (с умной картой)
+    function generateSlide4Canvas(data) {
+      const W = 1080, H = 1350;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      const comp = data.composition || {};
+      const countries = Array.isArray(comp.countries) ? comp.countries : [];
+      const sectors = Object.entries(data.sectors || {});
+
+      drawSlideChrome(ctx, data, 4, 4, "«От тенге к миллионам» · Сектора и география");
+
+      // Верхний блок: География и векторная карта
+      const gPanelY = 215, gPanelH = 535;
+      drawRoundRect(ctx, 60, gPanelY, W - 120, gPanelH, 26);
+      ctx.fillStyle = "rgba(11, 27, 36, 0.86)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = `800 20px ${SHARE_FONT}`;
+      ctx.fillText("ГЕОГРАФИЯ БИЗНЕСА (КАРТА ПОРТФЕЛЯ)", 92, gPanelY + 44);
+
+      const mappedSum = Math.round(countries.reduce((a, c) => a + (Number(c.pct) || 0), 0) * 10) / 10;
+      const nonMapPct = Math.max(0, Math.round((100 - mappedSum) * 10) / 10);
       ctx.textAlign = "right";
-      ctx.fillStyle = "#f5c04a";
-      ctx.font = "800 22px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
-      ctx.fillText("Сканер «От тенге к миллионам»", W - 60, 1298);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = `600 17px ${SHARE_FONT}`;
+      const geoMetaTxt = nonMapPct >= 1.0
+        ? `На карте: ${mappedSum}% · Кэш/Защита: ${nonMapPct}%`
+        : (countries.length === 1 ? `Фокус: ${countries[0].name}` : `Стран в портфеле: ${countries.length}`);
+      ctx.fillText(geoMetaTxt, W - 92, gPanelY + 44);
+
+      drawPortfolioWorldMap(ctx, 88, gPanelY + 64, W - 176, 336, countries);
+
+      // Топ стран под картой (до 6 чипов в 2 ряда по 3)
+      const topC = countries.slice(0, 6);
+      if (topC.length) {
+        const cols = Math.min(3, topC.length);
+        const chipGap = 12;
+        const chipW = (W - 176 - chipGap * (cols - 1)) / cols;
+        const chipH = 46;
+        topC.forEach((c, idx) => {
+          const col = idx % 3;
+          const row = Math.floor(idx / 3);
+          const cx = 88 + col * (chipW + chipGap);
+          const cy = gPanelY + 416 + row * (chipH + 10);
+
+          drawRoundRect(ctx, cx, cy, chipW, chipH, 12);
+          ctx.fillStyle = "rgba(17, 24, 32, 0.90)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = `700 19px ${SHARE_FONT}`;
+          ctx.fillText(c.name, cx + 16, cy + 30);
+
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#38bdf8";
+          ctx.font = `800 20px ${SHARE_FONT}`;
+          ctx.fillText(`${c.pct}%`, cx + chipW - 16, cy + 30);
+        });
+      } else {
+        const geoEntries = Object.entries(comp.geography || {}).slice(0, 3);
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = `600 19px ${SHARE_FONT}`;
+        const gLine = geoEntries.map(([k, v]) => `${k}: ${v}%`).join("  ·  ") || "Нет данных по регионам";
+        ctx.fillText(gLine, 92, gPanelY + 454);
+      }
+
+      // Нижний блок: Сквозные сектора (с учётом ETF)
+      const sPanelY = 774, sPanelH = 451;
+      drawRoundRect(ctx, 60, sPanelY, W - 120, sPanelH, 26);
+      ctx.fillStyle = "rgba(17, 24, 32, 0.88)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#14b8a6";
+      ctx.font = `800 20px ${SHARE_FONT}`;
+      ctx.fillText("СКВОЗНЫЕ СЕКТОРА (С УЧЁТОМ ETF)", 96, sPanelY + 46);
+
+      const displaySectors = sectors.slice(0, 7);
+      if (sectors.length > 7) {
+        const restPct = Math.round(sectors.slice(7).reduce((a, [, v]) => a + Number(v || 0), 0) * 10) / 10;
+        if (restPct >= 0.5) displaySectors[6] = ["Прочие сектора", Math.round((Number(displaySectors[6][1]) + restPct) * 10) / 10];
+      }
+
+      const barX = 435;
+      const barW = 435;
+      displaySectors.forEach(([secName, pct], idx) => {
+        const sy = sPanelY + 96 + idx * 51;
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#f1f5f9";
+        ctx.font = `700 21px ${SHARE_FONT}`;
+        let lbl = secName;
+        while (lbl.length > 6 && ctx.measureText(lbl).width > 320) lbl = lbl.slice(0, -1);
+        if (lbl !== secName) lbl += "…";
+        ctx.fillText(lbl, 96, sy);
+
+        drawRoundRect(ctx, barX, sy - 16, barW, 17, 8.5);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+        ctx.fill();
+
+        const fw = Math.max(12, (Math.min(100, Number(pct) || 0) / 100) * barW);
+        drawRoundRect(ctx, barX, sy - 16, fw, 17, 8.5);
+        const sGrad = ctx.createLinearGradient(barX, 0, barX + fw, 0);
+        sGrad.addColorStop(0, "#38bdf8");
+        sGrad.addColorStop(1, "#14b8a6");
+        ctx.fillStyle = sGrad;
+        ctx.fill();
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = `800 22px ${SHARE_FONT}`;
+        ctx.fillText(`${pct}%`, W - 96, sy);
+      });
 
       return canvas;
     }
@@ -2002,7 +2714,7 @@
       return [
         `📊 Рентген портфеля — «От тенге к миллионам»`,
         hp.archetype ? `🧬 ${hp.archetype} (Индекс здоровья: ${hp.score}/100)` : "",
-        `📈 ${pLbl} CAGR: ${m.cagr_pct > 0 ? "+" : ""}${m.cagr_pct}% (${bench.short}: ${m.bench_cagr_pct > 0 ? "+" : ""}${m.bench_cagr_pct}%)`,
+        `📈 Историческая доходность (${pLbl}): ${m.cagr_pct > 0 ? "+" : ""}${m.cagr_pct}% (${bench.short}: ${m.bench_cagr_pct > 0 ? "+" : ""}${m.bench_cagr_pct}%)`,
         `⚖️ Бета: ${m.beta.toFixed(2)} | Sharpe: ${m.sharpe.toFixed(2)} | Макс. просадка: ${m.max_drawdown_pct}%`,
         `💼 Состав: ${compStr}`,
       ].filter(Boolean).join("\n");
@@ -2014,19 +2726,74 @@
       el.style.color = isError ? "var(--amber)" : "var(--green)";
     }
 
+    function renderShareSlideView() {
+      if (!shareSlides.length) return;
+      const slide = shareSlides[currentShareSlide];
+      document.getElementById("sharePreviewImg").src = slide.dataUrl;
+      document.getElementById("shareSlideLabel").textContent = `${currentShareSlide + 1} / ${shareSlides.length} · ${slide.title}`;
+      const dotsEl = document.getElementById("shareDots");
+      dotsEl.innerHTML = shareSlides.map((s, idx) =>
+        `<button type="button" class="share-dot ${idx === currentShareSlide ? "active" : ""}" onclick="goToShareSlide(${idx})" aria-label="Слайд ${idx + 1}"></button>`
+      ).join("");
+    }
+
+    function goToShareSlide(idx) {
+      if (!shareSlides.length) return;
+      currentShareSlide = (idx + shareSlides.length) % shareSlides.length;
+      renderShareSlideView();
+    }
+
+    function stepShareSlide(delta) {
+      goToShareSlide(currentShareSlide + delta);
+    }
+
+    // Свайп пальцем по карточке
+    (function initShareSwipe() {
+      const wrap = document.getElementById("sharePreviewWrap");
+      if (!wrap) return;
+      let startX = 0, startY = 0;
+      wrap.addEventListener("touchstart", e => {
+        if (!e.touches || !e.touches.length) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      }, { passive: true });
+      wrap.addEventListener("touchend", e => {
+        if (!e.changedTouches || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          stepShareSlide(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+    })();
+
     function openShareCard() {
       if (!lastResult) return;
       setShareStatus("");
-      shareCardBlob = null;
-      const canvas = generateShareCardCanvas(lastResult);
-      shareCardDataUrl = canvas.toDataURL("image/png");
-      document.getElementById("sharePreviewImg").src = shareCardDataUrl;
-      shareCardBlobPromise = new Promise(resolve => {
-        canvas.toBlob(blob => {
-          shareCardBlob = blob;
-          resolve(blob);
-        }, "image/png");
+      const specs = [
+        { title: "Паспорт и состав", filename: "portfolio-xray-1-passport.png", canvas: generateSlide1Canvas(lastResult) },
+        { title: "Метрики и выводы", filename: "portfolio-xray-2-metrics.png", canvas: generateSlide2Canvas(lastResult) },
+        { title: "Кризисы и риски", filename: "portfolio-xray-3-crises.png", canvas: generateSlide3Canvas(lastResult) },
+        { title: "Сектора и география", filename: "portfolio-xray-4-geo.png", canvas: generateSlide4Canvas(lastResult) },
+      ];
+      shareSlides = specs.map(sp => {
+        const obj = {
+          title: sp.title,
+          filename: sp.filename,
+          dataUrl: sp.canvas.toDataURL("image/png"),
+          blob: null,
+          blobPromise: null,
+        };
+        obj.blobPromise = new Promise(resolve => {
+          sp.canvas.toBlob(blob => {
+            obj.blob = blob;
+            resolve(blob);
+          }, "image/png");
+        });
+        return obj;
       });
+      currentShareSlide = 0;
+      renderShareSlideView();
       document.getElementById("shareModal").classList.add("open");
     }
 
@@ -2034,38 +2801,85 @@
       document.getElementById("shareModal").classList.remove("open");
     }
 
-    async function shareCardNative() {
-      if (!lastResult) return;
+    async function shareAllCardsNative() {
+      if (!shareSlides.length) return;
       try {
-        const blob = shareCardBlob || (shareCardBlobPromise ? await shareCardBlobPromise : null);
-        if (blob && navigator.share && navigator.canShare) {
-          const file = new File([blob], "portfolio-xray.png", { type: "image/png" });
-          if (navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              files: [file],
-              title: "Рентген портфеля — От тенге к миллионам",
-              text: buildShareSummaryText(),
-            });
-            setShareStatus("Готово! Карточка отправлена ✓");
-            return;
-          }
+        const blobs = await Promise.all(shareSlides.map(s => s.blob || s.blobPromise));
+        const files = shareSlides
+          .map((s, i) => blobs[i] ? new File([blobs[i]], s.filename, { type: "image/png" }) : null)
+          .filter(Boolean);
+        if (files.length && navigator.share && navigator.canShare && navigator.canShare({ files })) {
+          await navigator.share({
+            files,
+            title: "Рентген портфеля — От тенге к миллионам",
+            text: buildShareSummaryText(),
+          });
+          setShareStatus("Готово! Все 4 слайда отправлены ✓");
+          return;
         }
       } catch (err) {
         if (err && err.name === "AbortError") return;
       }
-      downloadShareCard();
-      setShareStatus("Системный шеринг недоступен — скачали PNG (или зажмите картинку выше)", true);
+      // Фоллбэк: пробуем отправить текущий слайд, иначе скачиваем все
+      const sharedOne = await shareCurrentCardNative(true);
+      if (!sharedOne) {
+        downloadAllShareCards();
+        setShareStatus("Шеринг альбома недоступен — скачали все 4 PNG", true);
+      }
     }
 
-    function downloadShareCard() {
-      if (!shareCardDataUrl) return;
+    async function shareCurrentCardNative(silentFallback = false) {
+      if (!shareSlides.length) return false;
+      const slide = shareSlides[currentShareSlide];
+      try {
+        const blob = slide.blob || (slide.blobPromise ? await slide.blobPromise : null);
+        if (blob && navigator.share && navigator.canShare) {
+          const file = new File([blob], slide.filename, { type: "image/png" });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: `Рентген портфеля (${currentShareSlide + 1}/${shareSlides.length})`,
+              text: buildShareSummaryText(),
+            });
+            setShareStatus(`Слайд ${currentShareSlide + 1} отправлен ✓`);
+            return true;
+          }
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return true;
+      }
+      if (!silentFallback) {
+        downloadCurrentShareCard();
+        setShareStatus("Системный шеринг недоступен — скачали текущий PNG (или зажмите картинку выше)", true);
+      }
+      return false;
+    }
+
+    function downloadCurrentShareCard() {
+      if (!shareSlides.length) return;
+      const slide = shareSlides[currentShareSlide];
       const a = document.createElement("a");
-      a.href = shareCardDataUrl;
-      a.download = "portfolio-xray.png";
+      a.href = slide.dataUrl;
+      a.download = slide.filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      setShareStatus("Картинка сохранена (portfolio-xray.png) ✓");
+      setShareStatus(`Сохранено: ${slide.filename} ✓`);
+    }
+
+    function downloadAllShareCards() {
+      if (!shareSlides.length) return;
+      shareSlides.forEach((slide, idx) => {
+        setTimeout(() => {
+          const a = document.createElement("a");
+          a.href = slide.dataUrl;
+          a.download = slide.filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        }, idx * 220);
+      });
+      setShareStatus("Запущено скачивание всех 4 слайдов PNG ✓");
     }
 
     async function copyShareText() {
