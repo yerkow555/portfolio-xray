@@ -329,6 +329,7 @@
     .cmp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
     .cmp-title { font-size: 12px; font-weight: 800; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.4px; }
     .cmp-sub { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+    .cmp-warn { font-size: 11px; color: var(--amber); margin-bottom: 8px; line-height: 1.35; }
     .cmp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     .cmp-item { background: var(--input); border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px; }
     .cmp-k { font-size: 10.5px; color: var(--muted); }
@@ -767,6 +768,7 @@
 
     <div id="results">
       <div id="periodBanner" class="period-banner"></div>
+      <div id="fxWarningBanner" class="period-banner"></div>
 
       <div class="compare-actions">
         <div class="bench-row" style="margin-bottom:0;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:7px 10px;">
@@ -850,7 +852,7 @@
             <div class="kpi-title"><span>Expected Shortfall</span><button class="help-dot" onclick="openGuide('es')">?</button></div>
             <div class="kpi-sub">Худшие 5% месяцев</div>
             <div id="kpiES" class="kpi-val c-red">—</div>
-            <div class="kpi-foot">средний убыток в стрессе</div>
+            <div id="kpiESFoot" class="kpi-foot">средний убыток в стрессе</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-title"><span>Sharpe Ratio</span><button class="help-dot" onclick="openGuide('sharpe')">?</button></div>
@@ -1038,14 +1040,14 @@
 
     const GUIDE_ITEMS = [
       { id: "health", title: "Паспорт здоровья и Радар (5 осей)", text: "Сводит ключевые характеристики портфеля в понятный индекс от 0 до 100 по 5 осям: КПД (Sharpe), Диверсификация, Стрессоустойчивость (просадки), Контроль риска (нет ли перекоса в 1 бумагу) и Низкие комиссии (TER).", ex: "Если на радаре заметно просела одна ось — например, «Контроль» — значит, одна-две бумаги забирают непропорционально много риска." },
-      { id: "stylebox", title: "Матрица стилей (Style Box 3×3)", text: "Показывает, какие именно акции лежат внутри портфеля (с учётом сквозной начинки ETF): по размеру бизнеса (Крупный ≥$50 млрд, Средний $5–50 млрд, Малый <$5 млрд) и по оценке (Стоимость P/E <18, Баланс 18–28, Рост >28).", ex: "Если 80% портфеля сидит в правом верхнем углу («Крупный · Рост»), портфель сильно чувствителен к росту ставок и коррекции техгигантов." },
+      { id: "stylebox", title: "Матрица стилей (Style Box 3×3)", text: "Показывает, какие именно акции лежат внутри портфеля (с учётом сквозной начинки ETF): по размеру бизнеса в USD (Крупный ≥$50 млрд, Средний $5–50 млрд, Малый <$5 млрд) и по оценке (Стоимость P/E <18, Баланс 18–28, Рост >28).", ex: "Если 80% портфеля сидит в правом верхнем углу («Крупный · Рост»), портфель сильно чувствителен к росту ставок и коррекции техгигантов." },
       { id: "optimize", title: "Автооптимизатор Max Sharpe", text: "Математически подбирает доли ваших текущих бумаг так, чтобы максимизировать геометрический Sharpe Ratio (а на убыточных периодах — снижать волатильность и убыток). Доля вашего кэша фиксируется, а на одну отдельную акцию стоит лимит до 30%.", ex: "Расчёт строится на исторических данных и предназначен для стресс-теста «Было → Стало», а не как индивидуальная рекомендация." },
       { id: "cash", title: "Кэш 0% vs Денежный рынок ~4%", text: "В портфель можно добавить долю свободных денег в процентах двумя способами: «Кэш USD (0%)» — деньги, просто лежащие на брокерском счёте без процента, и «Денежный рынок (~4%)» — короткие казначейские векселя / фонды денежного рынка (аналог SGOV/T-Bills).", ex: "Оба варианта имеют нулевую волатильность и 0% вклада в риск, смягчая просадки, но денежный рынок добавляет ~4% годовых в доходность и пассивный поток." },
       { id: "benchmark", title: "Эталон сравнения (S&P 500 / Мир VT / Nasdaq)", text: "Вы можете сравнивать свой портфель с тем рынком, который соответствует вашей стратегии. Все эталоны считаются в полной доходности (Total Return, с учётом реинвестирования дивидендов).", ex: "Для глобального портфеля честнее сравниваться с «Мир (VT)», для тех-портфеля — с «Nasdaq 100», для классики США — с «S&P 500 (SPY)»." },
       { id: "beta", title: "Бета (Beta) — «нервозность» к эталону", text: "Показывает, насколько сильно ваш портфель реагирует на движения выбранного эталона. У самого эталона бета равна 1.0.", ex: "Пример: Бета 1.30 значит, что при падении эталона на 10% портфель в среднем просядет на ~13%." },
       { id: "cagr", title: "CAGR и Альфа (Alpha)", text: "CAGR — реальная среднегодовая доходность за период со сложным процентом. Альфа показывает доходность сверх того, что объясняется взятым риском (бетой).", ex: "Плюсовая альфа значит, что портфель реально обыгрывал эталон с поправкой на риск." },
       { id: "underwater", title: "График просадок («Под водой»)", text: "Показывает, на сколько процентов портфель в каждый момент времени отставал от своего предыдущего исторического пика (0% — портфель на новом максимуме).", ex: "Помогает визуально оценить, как глубоко и как долго приходилось сидеть в минусе по сравнению с эталоном." },
-      { id: "es", title: "Expected Shortfall (95%) — «плохой месяц»", text: "Средний убыток в худшие 5% календарных месяцев за расчётный период. Показывает, какой реальный удар по нервам возможен в кризисный месяц.", ex: "Значение -11.5% значит, что в самые тяжёлые месяцы портфель терял в среднем 11.5%." },
+      { id: "es", title: "Expected Shortfall (95%) — «плохой месяц»", text: "Средний результат в худшие 5% календарных месяцев за расчётный период. Показывает, какой реальный удар по нервам возможен в кризисный месяц.", ex: "Значение -11.5% значит, что в самые тяжёлые месяцы портфель терял в среднем 11.5%." },
       { id: "sharpe", title: "Sharpe Ratio — КПД портфеля", text: "Сколько доходности (сверх безрисковых 4%) вы получаете за каждую единицу риска.", ex: "Ориентир: 0.7–1.0 — хороший уровень; выше 1.0 — отличный. Сравнивайте с эталоном рядом." },
       { id: "sortino", title: "Sortino Ratio — штраф только за падения", text: "В отличие от Sharpe, считает риском только падения вниз и не штрафует за резкий рост.", ex: "Выше 1.0–1.5 — хороший баланс доходности и мягких просадок." },
       { id: "mdd", title: "Макс. просадка (Max Drawdown)", text: "Самое глубокое падение от локального пика до дна за расчётный период.", ex: "-28% значит, что каждые $10 000 временно превращались в $7 200." },
@@ -1056,8 +1058,8 @@
       { id: "corr", title: "Корреляция с эталоном", text: "Насколько синхронно портфель двигается с выбранным эталоном (от -1.0 до +1.0).", ex: "0.90+ — почти копия ритма эталона; ниже 0.75 — есть заметные защитные активы или кэш." },
       { id: "risk_contrib", title: "Вклад в риск (Risk Contribution)", text: "Доля в деньгах и доля в риске — разные вещи. Волатильная акция на 15% веса может создавать 35–40% всех колебаний портфеля, тогда как кэш даёт 0% риска.", ex: "Если вклад в риск сильно выше веса, именно эта бумага диктует настроение портфеля." },
       { id: "overlap", title: "Скрытое пересечение ETF", text: "Если вы держите VOO и отдельно покупаете NVDA или AAPL, доли складываются — реальная ставка на одну компанию оказывается выше, чем кажется.", ex: "45% в VOO + 20% в NVDA дают ~23% реального веса в одной только NVIDIA." },
-      { id: "comp_metrics", title: "Сквозной P/E, Дивиденды и Комиссия (TER)", text: "P/E показывает, насколько дорог ваш портфель прибыльных акций к эталону (кэш, золото и убыточные компании не искажают расчёт, при этом доля убыточных акций выводится отдельно). TER — годовая комиссия ETF.", ex: "TER до 0.15% — отлично. Аккумулирующие фонды (VWRA.L, CSPX.L) реинвестируют дивиденды внутри себя (выплата на счёт = 0%)." },
-      { id: "sectors", title: "Сквозные сектора (Look-Through)", text: "Мы заглядываем внутрь популярных ETF (в VOO уже ~32% технологий) и суммируем их с отдельными акциями и кэшем.", ex: "Показывает вашу реальную отраслевую концентрацию." },
+      { id: "comp_metrics", title: "Сквозной P/E, Дивиденды и Комиссия (TER)", text: "P/E считается по фактической прибыли (trailing P/E) прибыльных акций и акционных ETF — кэш, золото, облигации и убыточные компании не искажают расчёт, а доля убыточных акций выводится отдельно. TER — годовая комиссия ETF.", ex: "TER до 0.15% — отлично. Аккумулирующие фонды (VWRA.L, CSPX.L) реинвестируют дивиденды внутри себя (выплата на счёт = 0%)." },
+      { id: "sectors", title: "Сквозные сектора (Look-Through)", text: "Мы заглядываем внутрь ETF по актуальным данным Yahoo Finance и Gemini и суммируем их сектора с отдельными акциями и кэшем.", ex: "Показывает вашу реальную отраслевую концентрацию." },
       { id: "dca", title: "Калькулятор пополнений и коридор (DCA)", text: "Базовая ставка строится по долларовой модели относительно S&P 500 с точным учётом реальной ставки кэша (0% или 4%) и поправкой на волатильность — поэтому прогноз не скачет при смене эталона. Для тенге расчёт ведётся по неизменному курсу.", ex: "Для сильно волатильных портфелей осторожный сценарий может уходить в минус. Это симуляция, не гарантия." }
     ];
 
@@ -1167,6 +1169,7 @@
     themeBtn.addEventListener("click", () => setLight(!document.body.classList.contains("light")));
 
     let portfolio = PRESETS.balanced.map(p => ({ ...p }));
+    let portfolioDirty = false;
     let selectedBenchmark = "SPY";
     let chartMode = "growth";
     let lastResult = null;
@@ -1175,7 +1178,11 @@
     let optBoxOpen = false;
     let dcaCurrency = "USD";
     let shareCardBlob = null;
+    let shareCardBlobPromise = null;
     let shareCardDataUrl = "";
+    let searchSeq = 0;
+    let searchAbortCtrl = null;
+    let analyzeSeq = 0;
 
     const saveStateEl = document.getElementById("saveState");
 
@@ -1184,6 +1191,7 @@
     }
 
     function savePortfolio() {
+      portfolioDirty = true;
       const payload = JSON.stringify(portfolio);
       try { localStorage.setItem(STORAGE_KEY, payload); } catch {}
       if (hasCloudStorage()) {
@@ -1205,6 +1213,7 @@
       if (hasCloudStorage()) {
         try {
           tg.CloudStorage.getItem(STORAGE_KEY, (err, val) => {
+            if (portfolioDirty) return;
             if (!err && val) {
               try {
                 const parsed = JSON.parse(val);
@@ -1259,7 +1268,7 @@
     const analyzeBtn = document.getElementById("analyzeBtn");
 
     function totalWeight() {
-      return portfolio.reduce((a, p) => a + (parseFloat(p.weight) || 0), 0);
+      return portfolio.reduce((a, p) => a + Math.max(0, parseFloat(p.weight) || 0), 0);
     }
 
     function renderPortfolio(shouldSave = true) {
@@ -1288,7 +1297,10 @@
 
       posListEl.querySelectorAll(".weight-input").forEach(inp => {
         inp.addEventListener("input", e => {
-          portfolio[Number(e.target.dataset.idx)].weight = parseFloat(e.target.value) || 0;
+          const raw = parseFloat(e.target.value);
+          const clean = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+          if (raw < 0) e.target.value = clean;
+          portfolio[Number(e.target.dataset.idx)].weight = clean;
           updateSumUI();
           savePortfolio();
         });
@@ -1323,13 +1335,22 @@
     let timer = null;
     searchInput.addEventListener("input", () => {
       clearTimeout(timer);
+      if (searchAbortCtrl) {
+        try { searchAbortCtrl.abort(); } catch {}
+        searchAbortCtrl = null;
+      }
       const q = searchInput.value.trim();
       if (!q) { dropdown.classList.remove("open"); return; }
+      const reqId = ++searchSeq;
       timer = setTimeout(async () => {
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        searchAbortCtrl = ctrl;
         try {
-          const res = await authFetch(`/api/search?q=${encodeURIComponent(q)}`);
+          const res = await authFetch(`/api/search?q=${encodeURIComponent(q)}`, ctrl ? { signal: ctrl.signal } : {});
+          if (reqId !== searchSeq) return;
           if (!res.ok) { dropdown.classList.remove("open"); return; }
           const data = await res.json();
+          if (reqId !== searchSeq) return;
           if (!data.results || !data.results.length) { dropdown.classList.remove("open"); return; }
           dropdown.innerHTML = data.results.map(x => `
             <div class="drop-item" data-sym="${esc(x.symbol)}" data-name="${esc(x.name)}">
@@ -1341,17 +1362,34 @@
             el.addEventListener("click", () => addTicker(el.dataset.sym, el.dataset.name));
           });
           dropdown.classList.add("open");
-        } catch { dropdown.classList.remove("open"); }
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          if (reqId === searchSeq) dropdown.classList.remove("open");
+        }
       }, 220);
     });
 
     document.getElementById("addDirectBtn").addEventListener("click", () => addTicker(searchInput.value, searchInput.value.toUpperCase()));
     searchInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addTicker(searchInput.value, searchInput.value.toUpperCase()); } });
     document.addEventListener("click", e => { if (!e.target.closest(".search-wrap")) dropdown.classList.remove("open"); });
+
     document.getElementById("normalizeBtn").addEventListener("click", () => {
       const s = totalWeight();
       if (s <= 0 || !portfolio.length) return;
-      portfolio = portfolio.map(p => ({ ...p, weight: Math.round((p.weight / s) * 1000) / 10 }));
+      const next = portfolio.map(p => ({
+        ...p,
+        weight: Math.round((Math.max(0, parseFloat(p.weight) || 0) / s) * 1000) / 10,
+      }));
+      const roundedSum = Math.round(next.reduce((a, p) => a + p.weight, 0) * 10) / 10;
+      const residual = Math.round((100 - roundedSum) * 10) / 10;
+      if (Math.abs(residual) >= 0.05) {
+        let maxIdx = 0;
+        for (let i = 1; i < next.length; i++) {
+          if (next[i].weight > next[maxIdx].weight) maxIdx = i;
+        }
+        next[maxIdx].weight = Math.max(0.1, Math.round((next[maxIdx].weight + residual) * 10) / 10);
+      }
+      portfolio = next;
       renderPortfolio(true);
     });
 
@@ -1607,18 +1645,20 @@
     function applyMaxSharpe() {
       if (!lastResult || !lastResult.optimization) return;
       const opt = lastResult.optimization;
+      const bInfo = lastResult.benchmark || { code: selectedBenchmark, short: selectedBenchmark };
 
       baseline = {
         metrics: { ...lastResult.metrics },
         label: lastPortfolioLabel,
+        benchmark: bInfo.code,
+        benchmark_short: bInfo.short,
       };
 
-      const newMap = {};
-      opt.weights.forEach(w => { newMap[w.ticker] = w.new_pct; });
-
-      portfolio = portfolio.map(p => ({
-        ...p,
-        weight: newMap[p.ticker] != null ? newMap[p.ticker] : p.weight,
+      // Пересобираем портфель строго из рассчитанных бумаг, чтобы несохранённые правки в форме не ломали сумму 100%
+      portfolio = opt.weights.map(w => ({
+        ticker: w.ticker,
+        name: w.name || w.ticker,
+        weight: w.new_pct,
       }));
       renderPortfolio(true);
       optBoxOpen = false;
@@ -1673,7 +1713,6 @@
       const rec = data.recovery || {};
       const pLbl = m.period_label || "5л";
 
-      // 1. Фон
       const bgGrad = ctx.createLinearGradient(0, 0, W, H);
       bgGrad.addColorStop(0, "#071f28");
       bgGrad.addColorStop(0.45, "#0a2e3a");
@@ -1681,14 +1720,12 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, W, H);
 
-      // Мягкое свечение сверху справа
       const glow = ctx.createRadialGradient(W * 0.85, 140, 40, W * 0.85, 140, 520);
       glow.addColorStop(0, "rgba(56, 189, 248, 0.22)");
       glow.addColorStop(1, "rgba(56, 189, 248, 0)");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, W, H);
 
-      // 2. Шапка: логотип + бренд + эталон
       const logoX = 112, logoY = 122, logoR = 52;
       const logoImg = document.getElementById("brandLogoImg");
       ctx.save();
@@ -1725,7 +1762,6 @@
       ctx.font = "700 25px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
       ctx.fillText("«От тенге к миллионам»", 190, 154);
 
-      // Плашка эталона и периода справа
       const badgeTxt = `vs ${bench.short} · ${pLbl}`;
       ctx.font = "700 22px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
       const bw = ctx.measureText(badgeTxt).width + 38;
@@ -1739,7 +1775,6 @@
       ctx.textAlign = "center";
       ctx.fillText(badgeTxt, W - 60 - bw / 2, 126);
 
-      // 3. Паспорт здоровья + мини-радар
       drawRoundRect(ctx, 60, 215, W - 120, 325, 28);
       ctx.fillStyle = "rgba(11, 27, 36, 0.84)";
       ctx.fill();
@@ -1756,7 +1791,6 @@
       ctx.font = "800 40px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
       ctx.fillText(hp.archetype || "Портфель", 100, 325);
 
-      // Балл здоровья
       const scoreColor = hp.score >= 75 ? "#22c55e" : (hp.score >= 55 ? "#38bdf8" : "#f59e0b");
       drawRoundRect(ctx, 100, 352, 260, 56, 14);
       ctx.fillStyle = "rgba(56, 189, 248, 0.12)";
@@ -1772,7 +1806,6 @@
       ctx.font = "500 23px -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif";
       drawWrappedText(ctx, hp.subtitle || "", 100, 452, 520, 32, 2);
 
-      // Мини-радар справа
       if (hp.axes && hp.axes.length === 5) {
         const rcx = 825, rcy = 385, rRad = 96;
         const n = 5;
@@ -1826,7 +1859,6 @@
         });
       }
 
-      // 4. Сетка 2×2 главных метрик
       const kpis = [
         {
           title: `ДОХОДНОСТЬ (${pLbl} CAGR)`,
@@ -1883,7 +1915,6 @@
         ctx.fillText(k.sub, x + 28, y + 130);
       });
 
-      // 5. Состав портфеля в % (без сумм)
       const compY = 910;
       drawRoundRect(ctx, 60, compY, W - 120, 315, 26);
       ctx.fillStyle = "rgba(17, 24, 32, 0.88)";
@@ -1939,7 +1970,6 @@
         ctx.fillText(`+ ещё ${posSorted.length - 5} поз. в портфеле`, W / 2, compY + 302);
       }
 
-      // 6. Подвал
       ctx.beginPath();
       ctx.moveTo(60, 1255);
       ctx.lineTo(W - 60, 1255);
@@ -1991,7 +2021,12 @@
       const canvas = generateShareCardCanvas(lastResult);
       shareCardDataUrl = canvas.toDataURL("image/png");
       document.getElementById("sharePreviewImg").src = shareCardDataUrl;
-      canvas.toBlob(blob => { shareCardBlob = blob; }, "image/png");
+      shareCardBlobPromise = new Promise(resolve => {
+        canvas.toBlob(blob => {
+          shareCardBlob = blob;
+          resolve(blob);
+        }, "image/png");
+      });
       document.getElementById("shareModal").classList.add("open");
     }
 
@@ -2002,8 +2037,9 @@
     async function shareCardNative() {
       if (!lastResult) return;
       try {
-        if (shareCardBlob && navigator.share && navigator.canShare) {
-          const file = new File([shareCardBlob], "portfolio-xray.png", { type: "image/png" });
+        const blob = shareCardBlob || (shareCardBlobPromise ? await shareCardBlobPromise : null);
+        if (blob && navigator.share && navigator.canShare) {
+          const file = new File([blob], "portfolio-xray.png", { type: "image/png" });
           if (navigator.canShare({ files: [file] })) {
             await navigator.share({
               files: [file],
@@ -2348,9 +2384,12 @@
 
     function pinBaseline() {
       if (!lastResult) return;
+      const bInfo = lastResult.benchmark || { code: selectedBenchmark, short: selectedBenchmark };
       baseline = {
         metrics: { ...lastResult.metrics },
         label: lastPortfolioLabel,
+        benchmark: bInfo.code,
+        benchmark_short: bInfo.short,
       };
       renderComparison();
     }
@@ -2371,14 +2410,28 @@
       pinBtn.textContent = "🔄 Обновить «Было»";
       const b = baseline.metrics;
       const c = lastResult.metrics;
+      const curBench = (lastResult.benchmark && lastResult.benchmark.code) || selectedBenchmark;
+      const curBenchShort = (lastResult.benchmark && lastResult.benchmark.short) || curBench;
       const pLbl = c.period_label || "5л";
+
+      const warnings = [];
+      if (baseline.benchmark && baseline.benchmark !== curBench) {
+        warnings.push(`изменился эталон (${baseline.benchmark_short || baseline.benchmark} → ${curBenchShort})`);
+      }
+      if (b.period_years && c.period_years && Math.abs(b.period_years - c.period_years) >= 0.3) {
+        warnings.push(`разный период расчёта (${b.period_years} г. → ${c.period_years} г.)`);
+      }
 
       const deltaItem = (title, oldV, newV, suffix, higherIsBetter) => {
         const diff = Math.round((newV - oldV) * 100) / 100;
         let cls = "";
         if (Math.abs(diff) >= 0.05) {
-          const good = higherIsBetter ? diff > 0 : diff < 0;
-          cls = good ? "c-green" : "c-red";
+          if (higherIsBetter === null) {
+            cls = "c-cyan";
+          } else {
+            const good = higherIsBetter ? diff > 0 : diff < 0;
+            cls = good ? "c-green" : "c-red";
+          }
         }
         const sign = diff > 0 ? "+" : "";
         const dTxt = Math.abs(diff) < 0.05 ? "без изменений" : `${sign}${diff}${suffix}`;
@@ -2398,8 +2451,9 @@
           <button class="btn-link" onclick="clearBaseline()">Сбросить ×</button>
         </div>
         <div class="cmp-sub">База («Было»): ${esc(baseline.label)}</div>
+        ${warnings.length ? `<div class="cmp-warn">⚠️ Учтите при сравнении: ${esc(warnings.join("; "))}.</div>` : ""}
         <div class="cmp-grid">
-          ${deltaItem("Бета к эталону", b.beta, c.beta, "", false)}
+          ${deltaItem("Бета к эталону", b.beta, c.beta, "", null)}
           ${deltaItem(`${pLbl} CAGR`, b.cagr_pct, c.cagr_pct, "%", true)}
           ${deltaItem("Sharpe Ratio", b.sharpe, c.sharpe, "", true)}
           ${deltaItem("Макс. просадка", b.max_drawdown_pct, c.max_drawdown_pct, "%", true)}
@@ -2428,6 +2482,14 @@
         pBanner.style.display = "none";
       }
 
+      const fxBanner = document.getElementById("fxWarningBanner");
+      if (Array.isArray(data.warnings) && data.warnings.length) {
+        fxBanner.style.display = "block";
+        fxBanner.innerHTML = data.warnings.map(w => `⚠️ ${esc(w)}`).join("<br />");
+      } else {
+        fxBanner.style.display = "none";
+      }
+
       // 1. Сводка
       document.getElementById("shBetaLbl").textContent = `Бета портфеля к ${bench.label}`;
       document.getElementById("kpiBeta").textContent = m.beta.toFixed(2);
@@ -2444,7 +2506,21 @@
       renderActiveChart(data);
       renderAnnualReturns(data.annual_returns, bench);
 
-      document.getElementById("kpiES").textContent = `${m.expected_shortfall_95_pct}%`;
+      const esVal = Number(m.expected_shortfall_95_pct) || 0;
+      const esEl = document.getElementById("kpiES");
+      const esFootEl = document.getElementById("kpiESFoot");
+      esEl.textContent = `${esVal > 0 ? "+" : ""}${esVal}%`;
+      if (esVal > 0.05) {
+        esEl.className = "kpi-val c-green";
+        esFootEl.textContent = "без убыточных месяцев";
+      } else if (esVal >= -0.05) {
+        esEl.className = "kpi-val c-cyan";
+        esFootEl.textContent = "без просадок по месяцам";
+      } else {
+        esEl.className = "kpi-val c-red";
+        esFootEl.textContent = "средний убыток в стрессе";
+      }
+
       document.getElementById("kpiSharpe").textContent = m.sharpe.toFixed(2);
       document.getElementById("kpiSharpeBench").textContent = `${bench.short}: ${m.bench_sharpe.toFixed(2)}`;
 
@@ -2561,6 +2637,7 @@
       // 3. Состав
       const benchPe = comp.bench_pe || comp.sp500_pe || 25;
       const unprofPct = Number(comp.pe_unprofitable_pct) || 0;
+      const noDataPct = Number(comp.pe_no_data_pct) || 0;
       const compPeEl = document.getElementById("compPe");
       if (comp.portfolio_pe) {
         compPeEl.textContent = `${comp.portfolio_pe}x (${bench.short}: ~${benchPe}x)`;
@@ -2569,10 +2646,18 @@
       } else {
         compPeEl.textContent = "—";
       }
-      const peNoteEl = document.getElementById("compPeNote");
+
+      const peNotes = [];
       if (unprofPct >= 0.5) {
+        peNotes.push(`В P/E не вошли убыточные акции (${unprofPct}% портфеля) — фактическая оценка выше.`);
+      }
+      if (noDataPct >= 0.5) {
+        peNotes.push(`Нет данных по P/E для ${noDataPct}% акционной части портфеля.`);
+      }
+      const peNoteEl = document.getElementById("compPeNote");
+      if (peNotes.length) {
         peNoteEl.style.display = "block";
-        peNoteEl.textContent = `В P/E не вошли акции без положительной прибыли (${unprofPct}% портфеля) — реальная оценка выше.`;
+        peNoteEl.textContent = peNotes.join(" ");
       } else {
         peNoteEl.style.display = "none";
       }
@@ -2642,9 +2727,10 @@
 
     async function runAnalysis(shouldScroll = true) {
       errorBox.style.display = "none";
-      const valid = portfolio.filter(p => p.weight > 0);
+      const valid = portfolio.filter(p => (parseFloat(p.weight) || 0) > 0);
       if (!valid.length) return showError("Добавьте хотя бы одну бумагу с весом больше 0%.");
-      lastPortfolioLabel = valid.map(p => `${p.ticker} ${p.weight}%`).join(", ");
+      const reqId = ++analyzeSeq;
+      const reqLabel = valid.map(p => `${p.ticker} ${p.weight}%`).join(", ");
       analyzeBtn.disabled = true;
       analyzeBtn.textContent = "Загружаем котировки и считаем риски...";
       try {
@@ -2652,21 +2738,36 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            positions: valid.map(p => ({ ticker: p.ticker, weight: p.weight })),
+            positions: valid.map(p => ({ ticker: p.ticker, weight: Number(p.weight) })),
             benchmark: selectedBenchmark
           })
         });
-        const data = await resp.json();
+        const rawText = await resp.text();
+        let data = null;
+        try { data = JSON.parse(rawText); } catch {}
+        if (reqId !== analyzeSeq) return;
+
         if (resp.status === 401) {
           throw new Error("Сессия истекла. Нажмите три точки вверху и выберите «Обновить страницу».");
         }
-        if (!resp.ok) throw new Error(data.detail || "Ошибка расчёта");
+        if (!resp.ok) {
+          const detail = data && data.detail
+            ? (typeof data.detail === "string" ? data.detail : "Проверьте корректность тикеров и долей.")
+            : `Сервер временно недоступен (HTTP ${resp.status}). Повторите попытку через несколько секунд.`;
+          throw new Error(detail);
+        }
+        if (!data) {
+          throw new Error("Получен некорректный ответ от сервера. Повторите попытку.");
+        }
+        lastPortfolioLabel = reqLabel;
         renderResults(data, shouldScroll);
       } catch (err) {
-        showError(err.message);
+        if (reqId === analyzeSeq) showError(err.message || "Ошибка соединения с сервером.");
       } finally {
-        analyzeBtn.disabled = false;
-        analyzeBtn.textContent = "Запустить анализ портфеля";
+        if (reqId === analyzeSeq) {
+          analyzeBtn.disabled = false;
+          analyzeBtn.textContent = "Запустить анализ портфеля";
+        }
       }
     }
 
