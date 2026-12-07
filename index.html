@@ -454,6 +454,7 @@
     .stat-row:last-child { border-bottom: none; padding-bottom: 2px; }
     .stat-k { color: var(--muted); }
     .stat-v { font-weight: 700; text-align: right; white-space: nowrap; }
+    .stat-note { font-size: 11px; color: var(--amber); padding: 4px 0 8px; border-bottom: 1px solid var(--border); line-height: 1.35; }
 
     .insight-block { padding: 11px 13px; border-radius: 12px; background: var(--input); border-left: 3px solid var(--cyan); margin-bottom: 9px; font-size: 13.5px; }
     .insight-block:last-child { margin-bottom: 0; }
@@ -899,6 +900,7 @@
         <div class="section-head" style="margin-top:4px;"><div class="section-label">Оценка, Дивиденды и Комиссия</div><button class="help-dot" onclick="openGuide('comp_metrics')">?</button></div>
         <div class="card">
           <div class="stat-row"><span class="stat-k">Сквозной P/E портфеля</span><span id="compPe" class="stat-v">—</span></div>
+          <div id="compPeNote" class="stat-note" style="display:none;"></div>
           <div class="stat-row"><span class="stat-k">Див. / проц. доходность</span><span id="compDiv" class="stat-v c-green">—</span></div>
           <div class="stat-row"><span class="stat-k">Пассивный доход (на $10 000)</span><span id="compDivIncome" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Комиссия портфеля (TER)</span><span id="compTer" class="stat-v">—</span></div>
@@ -1037,26 +1039,26 @@
     const GUIDE_ITEMS = [
       { id: "health", title: "Паспорт здоровья и Радар (5 осей)", text: "Сводит ключевые характеристики портфеля в понятный индекс от 0 до 100 по 5 осям: КПД (Sharpe), Диверсификация, Стрессоустойчивость (просадки), Контроль риска (нет ли перекоса в 1 бумагу) и Низкие комиссии (TER).", ex: "Если на радаре заметно просела одна ось — например, «Контроль» — значит, одна-две бумаги забирают непропорционально много риска." },
       { id: "stylebox", title: "Матрица стилей (Style Box 3×3)", text: "Показывает, какие именно акции лежат внутри портфеля (с учётом сквозной начинки ETF): по размеру бизнеса (Крупный ≥$50 млрд, Средний $5–50 млрд, Малый <$5 млрд) и по оценке (Стоимость P/E <18, Баланс 18–28, Рост >28).", ex: "Если 80% портфеля сидит в правом верхнем углу («Крупный · Рост»), портфель сильно чувствителен к росту ставок и коррекции техгигантов." },
-      { id: "optimize", title: "Автооптимизатор Max Sharpe", text: "Математически подбирает доли ваших текущих бумаг так, чтобы максимизировать соотношение доходности к риску (Sharpe Ratio). Доля вашего кэша при этом фиксируется, а на одну отдельную акцию стоит ограничитель до 30% (чтобы не получить перекос в одну компанию).", ex: "Расчёт строится на исторических данных и предназначен для стресс-теста «Было → Стало», а не как индивидуальная рекомендация." },
+      { id: "optimize", title: "Автооптимизатор Max Sharpe", text: "Математически подбирает доли ваших текущих бумаг так, чтобы максимизировать геометрический Sharpe Ratio (а на убыточных периодах — снижать волатильность и убыток). Доля вашего кэша фиксируется, а на одну отдельную акцию стоит лимит до 30%.", ex: "Расчёт строится на исторических данных и предназначен для стресс-теста «Было → Стало», а не как индивидуальная рекомендация." },
       { id: "cash", title: "Кэш 0% vs Денежный рынок ~4%", text: "В портфель можно добавить долю свободных денег в процентах двумя способами: «Кэш USD (0%)» — деньги, просто лежащие на брокерском счёте без процента, и «Денежный рынок (~4%)» — короткие казначейские векселя / фонды денежного рынка (аналог SGOV/T-Bills).", ex: "Оба варианта имеют нулевую волатильность и 0% вклада в риск, смягчая просадки, но денежный рынок добавляет ~4% годовых в доходность и пассивный поток." },
       { id: "benchmark", title: "Эталон сравнения (S&P 500 / Мир VT / Nasdaq)", text: "Вы можете сравнивать свой портфель с тем рынком, который соответствует вашей стратегии. Все эталоны считаются в полной доходности (Total Return, с учётом реинвестирования дивидендов).", ex: "Для глобального портфеля честнее сравниваться с «Мир (VT)», для тех-портфеля — с «Nasdaq 100», для классики США — с «S&P 500 (SPY)»." },
       { id: "beta", title: "Бета (Beta) — «нервозность» к эталону", text: "Показывает, насколько сильно ваш портфель реагирует на движения выбранного эталона. У самого эталона бета равна 1.0.", ex: "Пример: Бета 1.30 значит, что при падении эталона на 10% портфель в среднем просядет на ~13%." },
       { id: "cagr", title: "CAGR и Альфа (Alpha)", text: "CAGR — реальная среднегодовая доходность за период со сложным процентом. Альфа показывает доходность сверх того, что объясняется взятым риском (бетой).", ex: "Плюсовая альфа значит, что портфель реально обыгрывал эталон с поправкой на риск." },
       { id: "underwater", title: "График просадок («Под водой»)", text: "Показывает, на сколько процентов портфель в каждый момент времени отставал от своего предыдущего исторического пика (0% — портфель на новом максимуме).", ex: "Помогает визуально оценить, как глубоко и как долго приходилось сидеть в минусе по сравнению с эталоном." },
-      { id: "es", title: "Expected Shortfall (95%) — «плохой месяц»", text: "Средний убыток в худшие 5% месяцев за период. Показывает, какой реальный удар по нервам возможен в кризисный месяц.", ex: "Значение -11.5% значит, что в стрессовые месяцы портфель терял в среднем 11.5% за 30 дней." },
+      { id: "es", title: "Expected Shortfall (95%) — «плохой месяц»", text: "Средний убыток в худшие 5% календарных месяцев за расчётный период. Показывает, какой реальный удар по нервам возможен в кризисный месяц.", ex: "Значение -11.5% значит, что в самые тяжёлые месяцы портфель терял в среднем 11.5%." },
       { id: "sharpe", title: "Sharpe Ratio — КПД портфеля", text: "Сколько доходности (сверх безрисковых 4%) вы получаете за каждую единицу риска.", ex: "Ориентир: 0.7–1.0 — хороший уровень; выше 1.0 — отличный. Сравнивайте с эталоном рядом." },
       { id: "sortino", title: "Sortino Ratio — штраф только за падения", text: "В отличие от Sharpe, считает риском только падения вниз и не штрафует за резкий рост.", ex: "Выше 1.0–1.5 — хороший баланс доходности и мягких просадок." },
       { id: "mdd", title: "Макс. просадка (Max Drawdown)", text: "Самое глубокое падение от локального пика до дна за расчётный период.", ex: "-28% значит, что каждые $10 000 временно превращались в $7 200." },
       { id: "recovery", title: "Время восстановления (Time to Recovery)", text: "Сколько месяцев портфель находился «под водой» от пика макс. просадки до полного возврата в ноль.", ex: "Помогает понять, хватит ли терпения пересидеть затяжной кризис без панических продаж." },
       { id: "eff_n", title: "Эффективное число активов", text: "Сколько реально независимых ставок в вашем портфеле с учётом весов и корреляции.", ex: "Если в портфеле 7 бумаг, но 5 из них — техгиганты США, он ведёт себя как 2–3 актива." },
       { id: "twins", title: "Двойники и Диверсификация (Корреляция)", text: "Пары с корреляцией ≥ 0.72 двигаются почти синхронно (мнимая диверсификация). Пары с корреляцией около 0 живут своей жизнью и сглаживают колебания, а ниже 0 — часто идут в противофазе.", ex: "Например, WMT ↔ NVDA (0.07) — независимые бизнесы, а VOO ↔ TLT (-0.20) — противофаза." },
-      { id: "capture", title: "Upside / Downside Capture", text: "Сколько % от роста эталона портфель забирал в плюсовые месяцы и сколько % от падений ловил в минусовые.", ex: "Идеал: Upside > 100%, Downside < 100%." },
+      { id: "capture", title: "Upside / Downside Capture", text: "Сколько % от роста эталона портфель забирал в плюсовые месяцы и сколько % от падений ловил в минусовые (по геометрическому среднему за месяц).", ex: "Идеал: Upside > 100%, Downside < 100%." },
       { id: "corr", title: "Корреляция с эталоном", text: "Насколько синхронно портфель двигается с выбранным эталоном (от -1.0 до +1.0).", ex: "0.90+ — почти копия ритма эталона; ниже 0.75 — есть заметные защитные активы или кэш." },
       { id: "risk_contrib", title: "Вклад в риск (Risk Contribution)", text: "Доля в деньгах и доля в риске — разные вещи. Волатильная акция на 15% веса может создавать 35–40% всех колебаний портфеля, тогда как кэш даёт 0% риска.", ex: "Если вклад в риск сильно выше веса, именно эта бумага диктует настроение портфеля." },
       { id: "overlap", title: "Скрытое пересечение ETF", text: "Если вы держите VOO и отдельно покупаете NVDA или AAPL, доли складываются — реальная ставка на одну компанию оказывается выше, чем кажется.", ex: "45% в VOO + 20% в NVDA дают ~23% реального веса в одной только NVIDIA." },
-      { id: "comp_metrics", title: "Сквозной P/E, Дивиденды и Комиссия (TER)", text: "P/E показывает, насколько дорог ваш портфель акций к эталону (кэш и золото не искажают P/E). TER — годовая комиссия ETF-фондов.", ex: "TER до 0.15% — отлично. Аккумулирующие фонды (VWRA.L, CSPX.L) реинвестируют дивиденды внутри себя (выплата на счёт = 0%)." },
+      { id: "comp_metrics", title: "Сквозной P/E, Дивиденды и Комиссия (TER)", text: "P/E показывает, насколько дорог ваш портфель прибыльных акций к эталону (кэш, золото и убыточные компании не искажают расчёт, при этом доля убыточных акций выводится отдельно). TER — годовая комиссия ETF.", ex: "TER до 0.15% — отлично. Аккумулирующие фонды (VWRA.L, CSPX.L) реинвестируют дивиденды внутри себя (выплата на счёт = 0%)." },
       { id: "sectors", title: "Сквозные сектора (Look-Through)", text: "Мы заглядываем внутрь популярных ETF (в VOO уже ~32% технологий) и суммируем их с отдельными акциями и кэшем.", ex: "Показывает вашу реальную отраслевую концентрацию." },
-      { id: "dca", title: "Калькулятор пополнений и коридор (DCA)", text: "Базовая доходность считается по рыночной модели (4% + Бета × 5.5% + поправка на альфу − налог на волатильность). Осторожный и оптимистичный сценарии зависят от реальной волатильности и срока.", ex: "Для сильно волатильных портфелей осторожный сценарий может уходить в минус. Это симуляция, не гарантия." }
+      { id: "dca", title: "Калькулятор пополнений и коридор (DCA)", text: "Базовая ставка строится по долларовой модели относительно S&P 500 с точным учётом реальной ставки кэша (0% или 4%) и поправкой на волатильность — поэтому прогноз не скачет при смене эталона. Для тенге расчёт ведётся по неизменному курсу.", ex: "Для сильно волатильных портфелей осторожный сценарий может уходить в минус. Это симуляция, не гарантия." }
     ];
 
     function esc(s) {
@@ -1542,11 +1544,24 @@
 
       const dSharpe = Math.round((opt.opt_sharpe - opt.current_sharpe) * 100) / 100;
       const dSign = dSharpe > 0 ? "+" : "";
+      const sharpeCls = dSharpe > 0.01 ? "c-green" : (dSharpe < -0.01 ? "c-amber" : "c-cyan");
       const notes = [];
       if (opt.cash_locked_pct > 0) notes.push(`доля кэша (${opt.cash_locked_pct}%) зафиксирована`);
       notes.push(opt.cap_relaxed
         ? `лимит на акцию ослаблен из-за малого числа бумаг`
         : `лимит до ${opt.stock_cap_pct}% на одну акцию`);
+      if (opt.negative_excess) {
+        notes.push("доходность на периоде ≤ 4% — приоритет снижения риска и просадки");
+      }
+
+      let statusNote;
+      if (opt.already_optimal) {
+        statusNote = "Ваш портфель уже близок к оптимуму на этом периоде.";
+      } else if (opt.negative_excess) {
+        statusNote = "Подобраны веса с более устойчивым профилем риска и меньшей волатильностью.";
+      } else {
+        statusNote = `Прирост Sharpe: ${dSign}${dSharpe}.`;
+      }
 
       box.style.display = "block";
       box.innerHTML = `
@@ -1557,7 +1572,7 @@
         <div class="opt-metrics">
           <div class="opt-mcell">
             <div class="opt-mk">Sharpe</div>
-            <div class="opt-mv c-green">${opt.current_sharpe.toFixed(2)} → ${opt.opt_sharpe.toFixed(2)}</div>
+            <div class="opt-mv ${sharpeCls}">${opt.current_sharpe.toFixed(2)} → ${opt.opt_sharpe.toFixed(2)}</div>
           </div>
           <div class="opt-mcell">
             <div class="opt-mk">CAGR (модель)</div>
@@ -1583,7 +1598,7 @@
           }).join("")}
         </div>
         <div class="opt-note">
-          Условия: ${esc(notes.join("; "))}. ${opt.already_optimal ? "Ваш портфель уже близок к оптимуму на этом периоде." : `Прирост Sharpe: ${dSign}${dSharpe}.`} Расчёт основан на прошлых данных и не гарантирует повторения.
+          Условия: ${esc(notes.join("; "))}. ${esc(statusNote)} Расчёт основан на прошлых данных и не гарантирует повторения.
         </div>
         <button type="button" class="btn-apply-opt" onclick="applyMaxSharpe()">Применить веса и сравнить («Было → Стало»)</button>
       `;
@@ -2252,25 +2267,38 @@
         `;
       }).join("");
 
-      const beta = Number(lastResult.metrics.beta) || 0;
-      const vol = Math.max(0.01, (Number(lastResult.metrics.volatility_pct) || 0) / 100);
-      const alpha = (Number(lastResult.metrics.alpha_pct) || 0) / 100;
-      const alphaAdj = Math.max(-0.04, Math.min(0.04, alpha * 0.20));
-      const baseRate = Math.max(-0.05, Math.min(0.16, 0.04 + beta * 0.055 + alphaAdj - 0.5 * vol * vol));
+      const dcaModel = lastResult.dca_model;
+      let baseRate, vol;
+      if (dcaModel && typeof dcaModel.base_rate === "number" && typeof dcaModel.vol === "number") {
+        baseRate = dcaModel.base_rate;
+        vol = Math.max(0, dcaModel.vol);
+      } else {
+        const beta = Number(lastResult.metrics.beta) || 0;
+        vol = Math.max(0, (Number(lastResult.metrics.volatility_pct) || 0) / 100);
+        const alpha = (Number(lastResult.metrics.alpha_pct) || 0) / 100;
+        const alphaAdj = Math.max(-0.03, Math.min(0.03, alpha * 0.20));
+        baseRate = Math.max(-0.05, Math.min(0.15, 0.04 + beta * 0.055 + alphaAdj - 0.5 * vol * vol));
+      }
 
       const spread5 = vol / Math.sqrt(5);
       const spread10 = vol / Math.sqrt(10);
 
-      const cons5 = Math.max(-0.35, baseRate - spread5);
-      const opt5 = Math.min(0.35, baseRate + spread5);
-      const cons10 = Math.max(-0.25, baseRate - spread10);
-      const opt10 = Math.min(0.30, baseRate + spread10);
+      const cons5 = vol < 1e-4 ? baseRate : Math.max(-0.35, baseRate - spread5);
+      const opt5 = vol < 1e-4 ? baseRate : Math.min(0.35, baseRate + spread5);
+      const cons10 = vol < 1e-4 ? baseRate : Math.max(-0.25, baseRate - spread10);
+      const opt10 = vol < 1e-4 ? baseRate : Math.min(0.30, baseRate + spread10);
 
-      const fmtRate = r => `${r > 0 ? "+" : ""}${(r * 100).toFixed(1)}% / год`;
-      const consCls = r => r < 0 ? "c-red" : "c-amber";
+      const fmtRate = r => {
+        const pct = Math.abs(r) < 0.0005 ? 0 : r * 100;
+        return `${pct > 0 ? "+" : ""}${pct.toFixed(1)}% / год`;
+      };
+      const consCls = r => r < -0.0005 ? "c-red" : "c-amber";
 
       const contributed5 = start + monthly * 60;
       const contributed10 = start + monthly * 120;
+      const kztNote = dcaCurrency === "KZT"
+        ? `<div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.4;">Расчёт в тенге ведётся по долларовой модели доходности при неизменном курсе USD/KZT (без прогноза изменения курса и инфляции тенге).</div>`
+        : "";
 
       document.getElementById("dcaProjBox").innerHTML = `
         <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">
@@ -2314,6 +2342,7 @@
             <div class="proj-s">${esc(fmtRate(opt10))}</div>
           </div>
         </div>
+        ${kztNote}
       `;
     }
 
@@ -2531,7 +2560,23 @@
 
       // 3. Состав
       const benchPe = comp.bench_pe || comp.sp500_pe || 25;
-      document.getElementById("compPe").textContent = comp.portfolio_pe ? `${comp.portfolio_pe}x (${bench.short}: ~${benchPe}x)` : "—";
+      const unprofPct = Number(comp.pe_unprofitable_pct) || 0;
+      const compPeEl = document.getElementById("compPe");
+      if (comp.portfolio_pe) {
+        compPeEl.textContent = `${comp.portfolio_pe}x (${bench.short}: ~${benchPe}x)`;
+      } else if (unprofPct >= 0.5) {
+        compPeEl.textContent = "н/д (убыточные)";
+      } else {
+        compPeEl.textContent = "—";
+      }
+      const peNoteEl = document.getElementById("compPeNote");
+      if (unprofPct >= 0.5) {
+        peNoteEl.style.display = "block";
+        peNoteEl.textContent = `В P/E не вошли акции без положительной прибыли (${unprofPct}% портфеля) — реальная оценка выше.`;
+      } else {
+        peNoteEl.style.display = "none";
+      }
+
       document.getElementById("compDiv").textContent = `${(comp.div_yield_pct || 0).toFixed(2)}% / год`;
       document.getElementById("compDivIncome").textContent = `~$${comp.annual_div_10k || 0} / год (~$${comp.monthly_div_10k || 0} / мес)`;
       document.getElementById("compTer").textContent = `${(comp.ter_pct || 0).toFixed(2)}% / год (ETF: ${comp.etf_weight_pct || 0}%)`;

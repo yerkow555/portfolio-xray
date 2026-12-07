@@ -1146,6 +1146,28 @@ def max_drawdown(returns_series: pd.Series) -> float:
     return float(dd.min())
 
 
+def calc_expected_shortfall_95(port_ret: pd.Series) -> float:
+    """Считает Expected Shortfall (95%) по непересекающимся календарным месяцам."""
+    if port_ret.empty:
+        return 0.0
+    grouped = port_ret.groupby(port_ret.index.to_period("M"))
+    counts = grouped.size()
+    cal_monthly = (1 + port_ret).groupby(port_ret.index.to_period("M")).prod() - 1.0
+    if (counts >= 8).sum() >= 6:
+        cal_monthly = cal_monthly[counts >= 8]
+
+    if len(cal_monthly) >= 6:
+        vals = np.sort(cal_monthly.values)
+        tail_n = max(1, int(math.ceil(len(vals) * 0.05)))
+        return float(vals[:tail_n].mean())
+
+    n_blocks = len(port_ret) // 21
+    if n_blocks >= 2:
+        blocks = [float((1 + port_ret.iloc[i * 21 : (i + 1) * 21]).prod() - 1.0) for i in range(n_blocks)]
+        return float(min(blocks))
+    return float((1 + port_ret).prod() - 1.0)
+
+
 def calc_recovery_stats(returns_series: pd.Series) -> dict:
     """Считает время восстановления (в месяцах) от пика максимальной просадки до выхода в ноль."""
     wealth = (1 + returns_series).cumprod()
@@ -1346,13 +1368,29 @@ def calc_composition_xray(
 
     pe_w_sum = 0.0
     inv_pe_sum = 0.0
+    unprofitable_eq_w = 0.0
     for i, t in enumerate(tickers):
-        pe_v = metas[t].get("pe")
+        m = metas[t]
+        w = float(weights[i])
+        sectors = m.get("sectors") or {}
+        is_non_equity = (
+            m.get("is_cash")
+            or m.get("defensive")
+            or "Bonds" in sectors
+            or "Gold / Commodities" in sectors
+            or "Crypto" in sectors
+        )
+        if is_non_equity:
+            continue
+        pe_v = m.get("pe")
         if pe_v and pe_v > 0:
-            w = float(weights[i])
             pe_w_sum += w
             inv_pe_sum += w / pe_v
+        else:
+            unprofitable_eq_w += w
+
     portfolio_pe = round(pe_w_sum / inv_pe_sum, 1) if (pe_w_sum >= 0.05 and inv_pe_sum > 0) else None
+    pe_unprofitable_pct = round(unprofitable_eq_w * 100.0, 1)
 
     div_yield_pct = 0.0
     for i, t in enumerate(tickers):
@@ -1373,10 +1411,15 @@ def calc_composition_xray(
             cash_weight_pct += w * 100
     ter_pct = round(ter_pct, 2)
 
-    base_r = float(np.clip(port_cagr, 0.05, 0.14))
-    val_gross_10y = 10000.0 * ((1 + base_r) ** 10)
-    val_net_10y = 10000.0 * ((1 + base_r - ter_pct / 100.0) ** 10)
-    fee_drag_10y_10k = int(round(max(0.0, val_gross_10y - val_net_10y)))
+    # Исторический CAGR уже очищен от комиссий ETF (auto_adjust=True), поэтому сравниваем с валовой ставкой (net + TER)
+    if ter_pct <= 0.0:
+        fee_drag_10y_10k = 0
+    else:
+        net_r = float(np.clip(port_cagr, 0.02, 0.12))
+        gross_r = net_r + ter_pct / 100.0
+        val_gross_10y = 10000.0 * ((1.0 + gross_r) ** 10)
+        val_net_10y = 10000.0 * ((1.0 + net_r) ** 10)
+        fee_drag_10y_10k = int(round(max(0.0, val_gross_10y - val_net_10y)))
 
     geo_totals: dict[str, float] = {}
     curr_totals: dict[str, float] = {}
@@ -1396,6 +1439,7 @@ def calc_composition_xray(
     return {
         "top_holdings": top_holdings,
         "portfolio_pe": portfolio_pe,
+        "pe_unprofitable_pct": pe_unprofitable_pct,
         "bench_pe": bench_pe,
         "sp500_pe": bench_pe,
         "div_yield_pct": div_yield_pct,
@@ -1514,17 +1558,16 @@ def calc_health_passport(
     eff_bonus = np.clip((sharpe - bench_sharpe) * 18.0, -15.0, 15.0)
     score_eff = int(round(float(np.clip(eff_base + eff_bonus, 10.0, 100.0))))
 
-    # 2. Диверсификация
+    # 2. Диверсификация (широкие индексные ETF учитывают внутреннее число эмитентов)
     actual_n = max(1, int(corr_info["actual_n"]))
     eff_n = float(corr_info["effective_n"])
     top_sec = max(sectors_breakdown.values()) if sectors_breakdown else 100.0
     top_hold = composition["top_holdings"][0]["total_pct"] if composition.get("top_holdings") else 0.0
 
-    div_eff_part = np.clip((eff_n / 4.0) * 55.0, 10.0, 55.0)
+    eff_n_adj = eff_n + (broad_etf_weight / 100.0) * 2.5
+    div_eff_part = np.clip((eff_n_adj / 4.0) * 55.0, 10.0, 55.0)
     div_sec_part = np.clip((1.0 - max(0.0, top_sec - 25.0) / 75.0) * 25.0, 0.0, 25.0)
     div_hold_part = np.clip((1.0 - max(0.0, top_hold - 12.0) / 50.0) * 20.0, 0.0, 20.0)
-    if broad_etf_weight >= 50.0:
-        div_hold_part = max(div_hold_part, 16.0)
     score_div = int(round(float(np.clip(div_eff_part + div_sec_part + div_hold_part, 12.0, 100.0))))
 
     # 3. Стрессоустойчивость
@@ -1612,6 +1655,9 @@ def _project_box_simplex(v: np.ndarray, lb: np.ndarray, ub: np.ndarray, total: f
 
 def calc_max_sharpe_optimization(
     asset_rets: pd.DataFrame,
+    risk_asset_rets: pd.DataFrame,
+    risk_ann: float,
+    calendar_years: float,
     tickers: list[str],
     weights: np.ndarray,
     metas: dict[str, dict],
@@ -1620,7 +1666,7 @@ def calc_max_sharpe_optimization(
     etf_cap: float = 0.65,
 ) -> dict | None:
     """
-    Автооптимизатор весов по Max Sharpe Ratio:
+    Автооптимизатор весов по геометрическому Max Sharpe Ratio (с защитой Israelsen при CAGR <= rf):
     - фиксирует долю кэша пользователя (CASH_USD, CASH_MMF);
     - ограничивает максимум на 1 отдельную акцию до 30% (с авто-ослаблением, если акций < 4).
     """
@@ -1645,17 +1691,14 @@ def calc_max_sharpe_optimization(
     cap_relaxed = False
 
     if float(np.sum(ub)) < risky_budget - 1e-6:
-        # Если, например, в портфеле 2–3 отдельные акции (3 × 30% = 90% < 100%), пропорционально расширяем потолок
         scale = risky_budget / float(np.sum(ub))
         ub = np.minimum(ub * scale + 0.02, risky_budget)
         cap_relaxed = True
 
     ub = np.maximum(ub, lb + 1e-4)
 
-    n_days = len(asset_rets)
-    # Среднегодовая доходность и ковариационная матрица
-    mu_all = asset_rets[tickers].mean().values * 252.0
-    cov_all = asset_rets[tickers].cov().values * 252.0
+    R = asset_rets[tickers].values
+    cov_all = risk_asset_rets[tickers].cov().values * risk_ann
 
     base_cash_vec = np.zeros(len(tickers), dtype=float)
     for i in cash_idx:
@@ -1667,56 +1710,79 @@ def calc_max_sharpe_optimization(
             fw[idx] = w_r[pos]
         return fw
 
-    def _sharpe_and_grad(w_r: np.ndarray) -> tuple[float, np.ndarray]:
+    def _eval_portfolio(fw: np.ndarray) -> tuple[float, float, float, float, float]:
+        p_daily = R @ fw
+        one_plus = np.maximum(1.0 + p_daily, 1e-6)
+        cagr = math.exp(float(np.sum(np.log(one_plus))) / calendar_years) - 1.0
+        p_risk = risk_asset_rets[tickers].values @ fw
+        vol = float(np.std(p_risk, ddof=1) * math.sqrt(risk_ann)) if len(p_risk) > 1 else 0.0
+        excess = cagr - risk_free_rate
+        sharpe = (excess / vol) if vol > 1e-6 else 0.0
+        score = (excess / vol) if (excess >= 0.0 and vol > 1e-6) else (excess * max(vol, 1e-6))
+        mdd = max_drawdown(pd.Series(p_daily, index=asset_rets.index))
+        return cagr, vol, sharpe, score, mdd
+
+    def _obj_and_grad(w_r: np.ndarray) -> tuple[float, np.ndarray]:
         fw = _full_w(w_r)
-        ret = float(fw @ mu_all)
+        p_daily = R @ fw
+        one_plus = np.maximum(1.0 + p_daily, 1e-6)
+        log_wealth = float(np.sum(np.log(one_plus)))
+        cagr = math.exp(log_wealth / calendar_years) - 1.0
+        grad_cagr = ((1.0 + cagr) / calendar_years) * (R.T @ (1.0 / one_plus))
+
         var = float(fw @ cov_all @ fw)
         vol = math.sqrt(max(var, 1e-10))
-        excess = ret - risk_free_rate
-        sr = excess / vol
-        grad_full = (mu_all / vol) - (excess / (vol ** 3)) * (cov_all @ fw)
-        return sr, grad_full[risky_idx]
+        grad_vol = (cov_all @ fw) / vol
 
-    # Несколько стартовых точек: текущие веса, равные веса + 300 случайных допустимых точек
+        excess = cagr - risk_free_rate
+        if excess >= 0.0:
+            score = excess / vol
+            grad_full = (grad_cagr / vol) - (excess / (vol * vol)) * grad_vol
+        else:
+            # Модифицированный Sharpe (Israelsen): при отрицательной сверхдоходности штрафуем рост волатильности
+            score = excess * vol
+            grad_full = (grad_cagr * vol) + (excess * grad_vol)
+        return score, grad_full[risky_idx]
+
     rng = np.random.default_rng(42)
     starts = [
         _project_box_simplex(np.array([weights[i] for i in risky_idx], dtype=float), lb, ub, risky_budget),
         _project_box_simplex(np.full(k, risky_budget / k, dtype=float), lb, ub, risky_budget),
     ]
     best_rand_w = starts[0]
-    best_rand_sr = -1e9
+    best_rand_sc = -1e9
     for _ in range(300):
         cand = rng.dirichlet(np.ones(k)) * risky_budget
         cand = _project_box_simplex(cand, lb, ub, risky_budget)
-        sr, _ = _sharpe_and_grad(cand)
-        if sr > best_rand_sr:
-            best_rand_sr = sr
+        sc, _ = _obj_and_grad(cand)
+        if sc > best_rand_sc:
+            best_rand_sc = sc
             best_rand_w = cand
     starts.append(best_rand_w)
 
     best_w_r = starts[0]
-    best_sr = -1e9
+    best_sc = -1e9
 
     for w0 in starts:
         w = w0.copy()
-        sr, g = _sharpe_and_grad(w)
+        sc, g = _obj_and_grad(w)
         step = 0.25
         for _ in range(140):
             improved = False
             cur_step = step
             for _ in range(12):
                 w_new = _project_box_simplex(w + cur_step * g, lb, ub, risky_budget)
-                sr_new, g_new = _sharpe_and_grad(w_new)
-                if sr_new > sr + 1e-7:
-                    w, sr, g = w_new, sr_new, g_new
+                sc_new, g_new = _obj_and_grad(w_new)
+                if sc_new > sc + 1e-7:
+                    w, sc, g = w_new, sc_new, g_new
                     step = min(0.5, cur_step * 1.25)
                     improved = True
                     break
                 cur_step *= 0.5
             if not improved:
                 break
-        if sr > best_sr:
-            best_sr = sr
+        if sc > best_sc:
+            best_sc = sc
             best_w_r = w
 
     opt_weights = _full_w(best_w_r)
@@ -1731,16 +1797,23 @@ def calc_max_sharpe_optimization(
         pct_arr[largest_risky] = round(max(0.1, pct_arr[largest_risky] + residual), 1)
 
     opt_w_clean = pct_arr / 100.0
-    opt_port_ret = pd.Series(asset_rets[tickers].values @ opt_w_clean, index=asset_rets.index)
-    opt_cagr = float((1 + opt_port_ret).prod() ** (252 / n_days) - 1)
-    opt_vol = float(opt_port_ret.std() * np.sqrt(252))
-    opt_sharpe = float((opt_cagr - risk_free_rate) / opt_vol) if opt_vol > 1e-6 else 0.0
-    opt_mdd = max_drawdown(opt_port_ret)
+    cur_cagr, cur_vol, cur_sharpe, cur_score, cur_mdd = _eval_portfolio(weights)
+    opt_cagr, opt_vol, opt_sharpe, opt_score, opt_mdd = _eval_portfolio(opt_w_clean)
 
-    cur_port_ret = pd.Series(asset_rets[tickers].values @ weights, index=asset_rets.index)
-    cur_cagr = float((1 + cur_port_ret).prod() ** (252 / n_days) - 1)
-    cur_vol = float(cur_port_ret.std() * np.sqrt(252))
-    cur_sharpe = float((cur_cagr - risk_free_rate) / cur_vol) if cur_vol > 1e-6 else 0.0
+    # Гарантируем, что оптимизатор никогда не предложит портфель хуже текущего
+    if opt_score <= cur_score + 1e-6:
+        pct_arr = np.round(weights * 100.0, 1)
+        residual_cur = round(100.0 - float(np.sum(pct_arr)), 1)
+        if abs(residual_cur) >= 0.05:
+            largest_idx = int(np.argmax(pct_arr))
+            pct_arr[largest_idx] = round(max(0.1, pct_arr[largest_idx] + residual_cur), 1)
+        opt_cagr, opt_vol, opt_sharpe, opt_score, opt_mdd = cur_cagr, cur_vol, cur_sharpe, cur_score, cur_mdd
+        already_optimal = True
+    else:
+        if opt_cagr > risk_free_rate:
+            already_optimal = (opt_sharpe - cur_sharpe) < 0.02
+        else:
+            already_optimal = (opt_score - cur_score) < 0.002
 
     weights_diff = []
     for i, t in enumerate(tickers):
@@ -1758,7 +1831,8 @@ def calc_max_sharpe_optimization(
 
     return {
         "available": True,
-        "already_optimal": (opt_sharpe - cur_sharpe) < 0.02,
+        "already_optimal": already_optimal,
+        "negative_excess": bool(opt_cagr <= risk_free_rate),
         "cash_locked_pct": round(cash_share * 100.0, 1),
         "stock_cap_pct": int(round(stock_cap * 100)),
         "cap_relaxed": cap_relaxed,
@@ -1866,7 +1940,6 @@ def _generate_portfolio_ai_review(
             return None
 
         parts = candidates[0].get("content", {}).get("parts") or []
-        # Игнорируем блоки внутренних размышлений (thought=True), берём только итоговый текст
         text_parts = [
             p.get("text", "")
             for p in parts
@@ -1908,27 +1981,36 @@ def _generate_portfolio_ai_review(
 
 
 def calc_capture_ratios(port_daily: pd.Series, bench_daily: pd.Series) -> tuple[float, float]:
-    """Считает Upside и Downside Capture Ratio по месячным доходностям."""
-    df = pd.DataFrame({"p": port_daily, "b": bench_daily})
-    monthly = (1 + df).groupby(df.index.to_period("M")).prod() - 1
+    """Считает Upside и Downside Capture Ratio по геометрическим среднемесячным доходностям."""
+    df = pd.DataFrame({"p": port_daily, "b": bench_daily}).dropna()
+    if df.empty:
+        return 100.0, 100.0
+
+    grouped = df.groupby(df.index.to_period("M"))
+    counts = grouped.size()
+    monthly = (1 + df).groupby(df.index.to_period("M")).prod() - 1.0
+    if (counts >= 5).sum() >= 6:
+        monthly = monthly[counts >= 5]
 
     up = monthly[monthly["b"] > 0]
     down = monthly[monthly["b"] < 0]
 
     if len(up) > 0:
-        up_p = (1 + up["p"]).prod() ** (12 / len(up)) - 1
-        up_b = (1 + up["b"]).prod() ** (12 / len(up)) - 1
-        upside = float((up_p / up_b) * 100) if up_b != 0 else 100.0
+        up_p = float((1 + up["p"]).prod() ** (1.0 / len(up)) - 1.0)
+        up_b = float((1 + up["b"]).prod() ** (1.0 / len(up)) - 1.0)
+        upside = float((up_p / up_b) * 100.0) if abs(up_b) > 1e-6 else 100.0
     else:
         upside = 100.0
 
     if len(down) > 0:
-        dn_p = (1 + down["p"]).prod() ** (12 / len(down)) - 1
-        dn_b = (1 + down["b"]).prod() ** (12 / len(down)) - 1
-        downside = float((dn_p / dn_b) * 100) if dn_b != 0 else 100.0
+        dn_p = float((1 + down["p"]).prod() ** (1.0 / len(down)) - 1.0)
+        dn_b = float((1 + down["b"]).prod() ** (1.0 / len(down)) - 1.0)
+        downside = float((dn_p / dn_b) * 100.0) if abs(dn_b) > 1e-6 else 100.0
     else:
         downside = 100.0
 
+    upside = float(np.clip(upside, -300.0, 400.0))
+    downside = float(np.clip(downside, -300.0, 400.0))
     return round(upside, 0), round(downside, 0)
 
 
@@ -2219,10 +2301,7 @@ def _analyze_portfolio_core(
     port_mdd = max_drawdown(port_ret)
     bench_mdd = max_drawdown(bench_ret)
     upside_cap, downside_cap = calc_capture_ratios(port_ret, bench_ret)
-
-    monthly_ret = (1 + port_ret).rolling(21).apply(np.prod, raw=True).dropna() - 1
-    var_95 = np.percentile(monthly_ret, 5)
-    expected_shortfall_95 = float(monthly_ret[monthly_ret <= var_95].mean())
+    expected_shortfall_95 = calc_expected_shortfall_95(port_ret)
 
     cov_matrix = risk_asset_rets.cov().values * risk_ann
     port_var = float(weights.T @ cov_matrix @ weights)
@@ -2374,6 +2453,51 @@ def _analyze_portfolio_core(
     spy_recent_idx = recent_market.index
     proxy_cols = [c for c in dict.fromkeys(real_tickers + ["SPY"] + proxies) if c in prices_full.columns]
     recent_for_proxy = prices_full[proxy_cols].ffill(limit=5).reindex(spy_recent_idx)
+
+    # Модель DCA (привязана строго к S&P 500 и реальным ставкам кэша, не зависит от выбранного эталона)
+    cash_w = float(sum(weights[i] for i, t in enumerate(tickers) if metas[t].get("is_cash")))
+    cash_contrib_rate = float(
+        sum(weights[i] * float(metas[t]["annual_rate"] or 0.0) for i, t in enumerate(tickers) if metas[t].get("is_cash"))
+    )
+    risky_w = max(0.0, 1.0 - cash_w)
+
+    if risky_w < 0.005:
+        port_beta_spy = 0.0
+        dca_base_rate = cash_contrib_rate
+        dca_vol = 0.0
+    else:
+        if bench_ticker == "SPY":
+            port_beta_spy = port_beta
+            port_alpha_spy = alpha
+        elif "SPY" in recent_for_proxy.columns and not recent_for_proxy["SPY"].dropna().empty:
+            spy_s = recent_for_proxy["SPY"].dropna()
+            spy_daily_r = spy_s.pct_change().dropna()
+            if use_weekly_risk:
+                spy_risk_r = spy_s.resample("W-FRI").last().dropna().pct_change().dropna()
+            else:
+                spy_risk_r = spy_daily_r
+            aligned_spy = pd.concat([risk_port_ret.rename("p"), spy_risk_r.rename("s")], axis=1).dropna()
+            var_spy = float(np.var(aligned_spy["s"], ddof=1)) if len(aligned_spy) > 10 else 0.0
+            if var_spy > 1e-10 and port_vol > 1e-9:
+                port_beta_spy = float(np.cov(aligned_spy["p"], aligned_spy["s"])[0, 1] / var_spy)
+            else:
+                port_beta_spy = port_beta
+            spy_cagr = float((1 + spy_daily_r).prod() ** (1.0 / calendar_years) - 1) if len(spy_daily_r) > 0 else bench_cagr
+            port_alpha_spy = float(port_cagr - (risk_free_rate + port_beta_spy * (spy_cagr - risk_free_rate)))
+        else:
+            port_beta_spy = port_beta
+            port_alpha_spy = alpha
+
+        alpha_adj_spy = float(np.clip(port_alpha_spy * 0.20, -0.03, 0.03))
+        arith_exp = cash_contrib_rate + risky_w * risk_free_rate + port_beta_spy * 0.055 + alpha_adj_spy
+        dca_base_rate = float(np.clip(arith_exp - 0.5 * (port_vol ** 2), -0.05, 0.15))
+        dca_vol = port_vol
+
+    dca_model = {
+        "base_rate": round(dca_base_rate, 4),
+        "vol": round(dca_vol, 4),
+        "beta_spy": round(port_beta_spy, 2),
+    }
 
     beta_to_proxy: dict[str, float] = {}
     beta_to_spy: dict[str, float] = {}
@@ -2532,6 +2656,9 @@ def _analyze_portfolio_core(
 
     optimization = calc_max_sharpe_optimization(
         asset_rets,
+        risk_asset_rets,
+        risk_ann,
+        calendar_years,
         tickers,
         weights,
         metas,
@@ -2551,6 +2678,7 @@ def _analyze_portfolio_core(
             "short": bench_info["short"],
         },
         "metrics": metrics_dict,
+        "dca_model": dca_model,
         "health_passport": health_passport,
         "style_box": style_box,
         "optimization": optimization,
