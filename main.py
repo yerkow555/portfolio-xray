@@ -2,11 +2,8 @@ from collections import defaultdict
 import hashlib
 import hmac
 import json
-import logging
-import math
 import os
 from pathlib import Path
-import re
 import time
 from urllib.parse import parse_qsl
 
@@ -15,13 +12,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from analytics import BENCHMARKS, analyze_portfolio, generate_portfolio_ai_review
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-)
-logger = logging.getLogger("portfolio_xray")
+from analytics import BENCHMARKS, analyze_portfolio
 
 app = FastAPI(title="Portfolio Risk X-Ray")
 BASE_DIR = Path(__file__).resolve().parent
@@ -43,12 +34,9 @@ async def verify_cloudflare_proxy(request: Request, call_next):
 
 
 MAX_POSITIONS = 30
-RATE_LIMIT_ANALYZE_MAX = 15
-RATE_LIMIT_AI_MAX = 20
-RATE_LIMIT_SEARCH_MAX = 60
+RATE_LIMIT_MAX_REQ = 15
 RATE_LIMIT_WINDOW_SEC = 60
 INIT_DATA_MAX_AGE_SEC = 7200  # подпись Telegram действительна 2 часа
-TICKER_RE = re.compile(r"^[A-Z0-9.\-^=_]{1,20}$")
 
 _rate_buckets: dict[str, list[float]] = defaultdict(list)
 
@@ -85,74 +73,25 @@ POPULAR_TICKERS = [
 ]
 
 
-def _extract_unverified_tg_uid(init_data: str) -> str | None:
-    if not init_data:
-        return None
-    try:
-        parsed = dict(parse_qsl(init_data, keep_blank_values=True))
-        user_info = json.loads(parsed.get("user", "{}"))
-        uid = user_info.get("id")
-        if uid is not None:
-            uid_str = str(uid).strip()
-            if uid_str.isdigit():
-                return uid_str
-    except Exception:
-        pass
-    return None
-
-
-def _resolve_rate_key(auth: dict, init_data: str, request: Request) -> str:
-    verified_uid = auth.get("user_id")
-    if verified_uid and verified_uid != "local":
-        return f"tg:{verified_uid}"
-
-    hdr_uid = _extract_unverified_tg_uid(init_data)
-    if hdr_uid:
-        return f"tg_hdr:{hdr_uid}"
-
-    cf_ip = (request.headers.get("CF-Connecting-IP") or "").strip()
-    if cf_ip:
-        return f"ip:{cf_ip}"
-
-    xff = (request.headers.get("X-Forwarded-For") or "").strip()
-    if xff:
-        first_ip = xff.split(",")[0].strip()
-        if first_ip:
-            return f"ip:{first_ip}"
-
-    if request.client and request.client.host:
-        return f"ip:{request.client.host}"
-
-    return "anon"
-
-
-def check_rate_limit(bucket_key: str, max_req: int) -> None:
+def check_rate_limit(key: str) -> None:
     now = time.time()
-
-    if len(_rate_buckets) > 2000:
-        stale_keys = [
-            k for k, timestamps in _rate_buckets.items()
-            if not timestamps or (now - timestamps[-1]) > RATE_LIMIT_WINDOW_SEC * 2
-        ]
-        for k in stale_keys:
-            _rate_buckets.pop(k, None)
-
-    recent = [ts for ts in _rate_buckets[bucket_key] if now - ts < RATE_LIMIT_WINDOW_SEC]
-    if len(recent) >= max_req:
+    recent = [ts for ts in _rate_buckets[key] if now - ts < RATE_LIMIT_WINDOW_SEC]
+    if len(recent) >= RATE_LIMIT_MAX_REQ:
         raise HTTPException(
             status_code=429,
-            detail="Слишком много запросов. Подождите минуту перед следующим действием.",
+            detail="Слишком много запросов. Подождите минуту перед следующим расчётом.",
         )
     recent.append(now)
-    _rate_buckets[bucket_key] = recent
+    _rate_buckets[key] = recent
 
 
 def verify_telegram_access(init_data: str) -> dict:
+    """Проверяет подпись Telegram, срок её годности и членство в закрытом чате."""
     bot_token = os.getenv("BOT_TOKEN", "").strip()
     chat_id = os.getenv("CHAT_ID", "").strip()
 
     if not bot_token or not chat_id:
-        return {"allowed": True, "mode": "proxy", "user_id": None}
+        return {"allowed": True, "mode": "open", "user_id": "local"}
 
     if not init_data:
         raise HTTPException(
@@ -199,7 +138,6 @@ def verify_telegram_access(init_data: str) -> dict:
         )
         data = resp.json()
     except Exception:
-        logger.warning("Telegram getChatMember network error for user_id=%s", user_id)
         raise HTTPException(status_code=503, detail="Не удалось связаться с Telegram для проверки подписки.")
 
     if not data.get("ok"):
@@ -220,10 +158,6 @@ class PositionItem(BaseModel):
 class AnalyzeRequest(BaseModel):
     positions: list[PositionItem]
     benchmark: str = "SPY"
-
-
-class AiReviewRequest(BaseModel):
-    review_token: str
 
 
 @app.get("/")
@@ -248,14 +182,10 @@ def check_auth(x_telegram_init_data: str = Header(default="")):
 
 @app.get("/api/search")
 def search_tickers(
-    request: Request,
     q: str = Query("", min_length=1, max_length=30),
     x_telegram_init_data: str = Header(default=""),
 ):
-    auth = verify_telegram_access(x_telegram_init_data)
-    rate_key = _resolve_rate_key(auth, x_telegram_init_data, request)
-    check_rate_limit(f"search:{rate_key}", RATE_LIMIT_SEARCH_MAX)
-
+    verify_telegram_access(x_telegram_init_data)
     query = q.strip().upper()
     results = []
     seen = set()
@@ -269,6 +199,7 @@ def search_tickers(
             results.append(item)
             seen.add(item["symbol"])
 
+    # Если ищут на кириллице (например «кэш» / «денежный»), не дергаем лишний раз Yahoo
     if any("А" <= ch <= "Я" or ch == "Ё" for ch in query):
         return {"results": results[:10]}
 
@@ -283,7 +214,7 @@ def search_tickers(
             for quote in resp.json().get("quotes", []):
                 sym = quote.get("symbol")
                 qtype = quote.get("quoteType", "")
-                if not sym or sym in seen or qtype not in ("EQUITY", "ETF", "MUTUALFUND", "CRYPTOCURRENCY"):
+                if not sym or sym in seen or qtype not in ("EQUITY", "ETF", "MUTUALFUND"):
                     continue
                 results.append({
                     "symbol": sym,
@@ -291,8 +222,8 @@ def search_tickers(
                     "exchange": quote.get("exchDisp") or quote.get("exchange") or "",
                 })
                 seen.add(sym)
-    except Exception as exc:
-        logger.warning("Yahoo search failed for q=%r: %s", q, exc)
+    except Exception:
+        pass
 
     return {"results": results[:10]}
 
@@ -304,52 +235,22 @@ def run_analysis(
     x_telegram_init_data: str = Header(default=""),
 ):
     auth = verify_telegram_access(x_telegram_init_data)
-    rate_key = _resolve_rate_key(auth, x_telegram_init_data, request)
-    check_rate_limit(f"analyze:{rate_key}", RATE_LIMIT_ANALYZE_MAX)
+    rate_key = auth.get("user_id") or (request.client.host if request.client else "anon")
+    check_rate_limit(rate_key)
 
     if not req.positions:
         raise HTTPException(status_code=400, detail="Добавьте хотя бы одну бумагу в портфель.")
     if len(req.positions) > MAX_POSITIONS:
         raise HTTPException(status_code=400, detail=f"Максимум {MAX_POSITIONS} позиций в одном расчёте.")
 
-    cleaned_positions = []
-    for p in req.positions:
-        sym = p.ticker.strip().upper()
-        if not TICKER_RE.match(sym):
-            raise HTTPException(status_code=400, detail=f"Некорректный формат тикера: {p.ticker}")
-        if not math.isfinite(p.weight) or p.weight <= 0 or p.weight > 1e6:
-            raise HTTPException(status_code=400, detail=f"Некорректная доля у позиции {sym}.")
-        cleaned_positions.append({"ticker": sym, "weight": float(p.weight)})
-
     bench_code = (req.benchmark or "SPY").strip().upper()
     if bench_code not in BENCHMARKS:
         bench_code = "SPY"
 
     try:
-        return analyze_portfolio(cleaned_positions, benchmark=bench_code)
+        data = [p.model_dump() for p in req.positions]
+        return analyze_portfolio(data, benchmark=bench_code)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception:
-        logger.exception("Unhandled error during analyze_portfolio")
-        raise HTTPException(
-            status_code=500,
-            detail="Внутренняя ошибка при расчёте. Попробуйте повторить через пару секунд.",
-        )
-
-
-@app.post("/api/ai-review")
-def run_ai_review(
-    req: AiReviewRequest,
-    request: Request,
-    x_telegram_init_data: str = Header(default=""),
-):
-    auth = verify_telegram_access(x_telegram_init_data)
-    rate_key = _resolve_rate_key(auth, x_telegram_init_data, request)
-    check_rate_limit(f"ai:{rate_key}", RATE_LIMIT_AI_MAX)
-
-    try:
-        review = generate_portfolio_ai_review(req.review_token.strip())
-        return {"ai_review": review}
-    except Exception:
-        logger.exception("Unhandled error during generate_portfolio_ai_review")
-        return {"ai_review": None}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка при расчёте: {e}")
