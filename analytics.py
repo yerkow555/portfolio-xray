@@ -20,7 +20,7 @@ warnings.filterwarnings("ignore")
 
 DB_PATH = Path(__file__).resolve().parent / "cache.db"
 _CALC_SEM = threading.Semaphore(2)
-META_SCHEMA_VERSION = 3
+META_SCHEMA_VERSION = 4
 
 BENCHMARKS = {
     "SPY": {"ticker": "SPY", "label": "S&P 500", "short": "S&P 500", "pe": 25.0},
@@ -489,51 +489,59 @@ def _map_country_to_geo(country: str | None, ticker: str) -> str:
 
 
 def _classify_unknown_etf(name: str, base_currency: str) -> dict:
-    """Автоматически определяет класс, регион и валютную экспозицию незнакомого ETF по названию."""
+    """Автоматически определяет класс, регион, валютную экспозицию и ориентир P/E незнакомого ETF."""
     u = (name or "").upper()
 
     if "SILVER" in u:
         return {
             "broad": False, "defensive": True, "sectors": {"Gold / Commodities": 1.0},
             "tech_weight": 0.0, "proxy": "GC=F", "geo": {"Defensive": 1.0}, "currency": f"Серебро ({base_currency})",
+            "pe": None,
         }
     if "GOLD" in u:
         return {
             "broad": False, "defensive": True, "sectors": {"Gold / Commodities": 1.0},
             "tech_weight": 0.0, "proxy": "GC=F", "geo": {"Defensive": 1.0}, "currency": f"Золото ({base_currency})",
+            "pe": None,
         }
     if any(k in u for k in ("PLATINUM", "PALLADIUM", "PRECIOUS", "COMMODIT", "OIL", "CRUDE", "URANIUM", "COPPER", "METAL")):
         return {
             "broad": False, "defensive": True, "sectors": {"Gold / Commodities": 1.0},
             "tech_weight": 0.0, "proxy": "XLE", "geo": {"Defensive": 1.0}, "currency": f"Сырьё ({base_currency})",
+            "pe": None,
         }
     if any(k in u for k in ("BITCOIN", "ETHEREUM", "CRYPTO", "SOLANA", "BTC", "ETH")):
         return {
             "broad": False, "defensive": False, "sectors": {"Crypto": 1.0},
             "tech_weight": 0.0, "proxy": "QQQ", "geo": {"Defensive": 1.0}, "currency": f"Крипто ({base_currency})",
+            "pe": None,
         }
     if any(k in u for k in ("TREASURY", "BOND", "FIXED INCOME", "AGGREGATE", "T-BILL", "CORPORATE DEBT", "TIPS")):
         return {
             "broad": False, "defensive": True, "sectors": {"Bonds": 1.0},
             "tech_weight": 0.0, "proxy": "VFITX", "geo": {"US": 1.0}, "currency": f"Облигации ({base_currency})",
+            "pe": None,
         }
     if any(k in u for k in ("WORLD", "GLOBAL", "ALL-WORLD", "ACWI")):
         return {
             "broad": True, "defensive": False, "sectors": WORLD_SECTORS,
             "tech_weight": WORLD_SECTORS.get("Technology", 0.25), "proxy": "SPY",
             "geo": {"US": 0.63, "Developed": 0.27, "EM": 0.10}, "currency": f"Мультивалюта (листинг {base_currency})",
+            "pe": 21.0,
         }
     if any(k in u for k in ("EMERGING", "CHINA", "INDIA", "BRAZIL")):
         return {
             "broad": True, "defensive": False, "sectors": WORLD_SECTORS,
             "tech_weight": 0.20, "proxy": "SPY",
             "geo": {"EM": 1.0}, "currency": f"Мультивалюта (листинг {base_currency})",
+            "pe": 14.0,
         }
     if any(k in u for k in ("EX-US", "EAFE", "DEVELOPED", "EUROPE", "JAPAN", "INTERNATIONAL")):
         return {
             "broad": True, "defensive": False, "sectors": WORLD_SECTORS,
             "tech_weight": 0.18, "proxy": "SPY",
             "geo": {"Developed": 1.0}, "currency": f"Мультивалюта (листинг {base_currency})",
+            "pe": 16.0,
         }
 
     broad = any(k in u for k in ("S&P", "TOTAL", "RUSSELL", "DOW"))
@@ -542,6 +550,7 @@ def _classify_unknown_etf(name: str, base_currency: str) -> dict:
         "broad": broad, "defensive": False, "sectors": sectors,
         "tech_weight": sectors.get("Technology", 0.25), "proxy": "SPY",
         "geo": {"US": 1.0}, "currency": base_currency,
+        "pe": 25.0 if broad else 22.0,
     }
 
 
@@ -862,6 +871,8 @@ def get_asset_meta(ticker: str) -> dict:
         currency_lbl = etf_cls["currency"]
         if defensive or "Crypto" in sectors:
             pe_val = None
+        elif pe_val is None:
+            pe_val = etf_cls.get("pe")
     else:
         geo_code = _map_country_to_geo(info.get("country"), t)
         broad = False
@@ -1008,30 +1019,36 @@ def calc_recovery_stats(returns_series: pd.Series) -> dict:
 
 
 def calc_annual_returns(port_ret: pd.Series, bench_ret: pd.Series) -> list[dict]:
-    """Считает доходность портфеля и бенчмарка по календарным годам без искажения обрезанного 1-го года."""
-    df = pd.DataFrame({"p": port_ret, "b": bench_ret})
-    out = []
-    years = sorted(df.index.year.unique())
+    """Считает доходность за 5 последних полных календарных лет + текущий незавершённый год (YTD)."""
+    df = pd.DataFrame({"p": port_ret, "b": bench_ret}).dropna()
+    if df.empty:
+        return []
+
     latest_dt = df.index.max()
-    earliest_year = years[0] if years else None
+    latest_year = int(latest_dt.year)
+    is_latest_ytd = (latest_dt.month < 12 or latest_dt.day < 25)
+    last_full_year = latest_year - 1 if is_latest_ytd else latest_year
+    min_full_year = last_full_year - 4  # ровно 5 полных календарных лет
+
+    out = []
+    years = sorted(y for y in df.index.year.unique() if y >= min_full_year)
+    first_data_year = int(df.index.min().year)
 
     for y in years:
         sub = df[df.index.year == y]
-        is_ytd = (y == latest_dt.year and (latest_dt.month < 12 or latest_dt.day < 25))
+        is_ytd = (y == latest_year and is_latest_ytd)
 
         if is_ytd:
-            if len(sub) < 10:
+            if len(sub) < 2:
                 continue
             lbl = f"{y} (YTD)"
-        elif y == earliest_year and len(sub) < 200:
-            if len(sub) < 40:
-                # Отбрасываем случайный 2–5 недельный хвост стартового года
-                continue
-            lbl = f"{y} (с {sub.index.min().strftime('%m.%Y')})"
         else:
             if len(sub) < 15:
                 continue
-            lbl = str(y)
+            if y == first_data_year and len(sub) < 200:
+                lbl = f"{y} (с {sub.index.min().strftime('%m.%Y')})"
+            else:
+                lbl = str(y)
 
         p_r = float((1 + sub["p"]).prod() - 1) * 100
         b_r = float((1 + sub["b"]).prod() - 1) * 100
@@ -1039,10 +1056,10 @@ def calc_annual_returns(port_ret: pd.Series, bench_ret: pd.Series) -> list[dict]
             "year": lbl,
             "portfolio_pct": round(p_r, 1),
             "benchmark_pct": round(b_r, 1),
-            "sp500_pct": round(b_r, 1),  # совместимость со старыми клиентами
+            "sp500_pct": round(b_r, 1),
             "diff_pct": round(p_r - b_r, 1),
         })
-    return out[-6:]
+    return out
 
 
 def calc_correlation_pairs(
@@ -1156,7 +1173,7 @@ def calc_composition_xray(
             w = float(weights[i])
             pe_w_sum += w
             inv_pe_sum += w / pe_v
-    portfolio_pe = round(pe_w_sum / inv_pe_sum, 1) if (pe_w_sum >= 0.30 and inv_pe_sum > 0) else None
+    portfolio_pe = round(pe_w_sum / inv_pe_sum, 1) if (pe_w_sum >= 0.05 and inv_pe_sum > 0) else None
 
     div_yield_pct = 0.0
     for i, t in enumerate(tickers):
@@ -1422,7 +1439,6 @@ def build_drawdown_chart(
             dates_out.append(dates_all[min_idx].strftime("%m.%Y"))
             p_out.append(round(float(np.min(p_slice)), 1))
             b_out.append(round(float(np.min(b_slice)), 1))
-        # Зафиксировать последнюю точку для актуального состояния
         dates_out[-1] = dates_all[-1].strftime("%m.%Y")
         p_out[-1] = round(float(p_all[-1]), 1)
         b_out[-1] = round(float(b_all[-1]), 1)
@@ -1498,7 +1514,7 @@ def _analyze_portfolio_core(
     if missing:
         raise ValueError(f"Не найдены данные по тикерам: {', '.join(missing)}")
 
-    # Определяем фактическое окно (до 5 лет) и проверяем, не обрезала ли история молодая бумага
+    # Определяем фактическое окно (до 5 лет) и проверяем, не обрезала ли историю молодая бумага
     target_start = prices_full.index.max() - pd.DateOffset(years=5)
     cols_needed = list(dict.fromkeys(real_tickers + [bench_ticker]))
     recent_market = prices_full.loc[prices_full.index >= target_start, cols_needed].ffill().dropna()
@@ -1528,7 +1544,22 @@ def _analyze_portfolio_core(
 
     chart_data = build_growth_chart(port_ret, bench_ret, recent_prices.index[0])
     drawdown_data = build_drawdown_chart(port_ret, bench_ret, recent_prices.index[0])
-    annual_returns = calc_annual_returns(port_ret, bench_ret)
+
+    # Таблица доходности по годам: 5 последних полных календарных лет + текущий YTD
+    latest_market_dt = prices_full.index.max()
+    is_latest_ytd = (latest_market_dt.month < 12 or latest_market_dt.day < 25)
+    last_full_year = int(latest_market_dt.year) - 1 if is_latest_ytd else int(latest_market_dt.year)
+    annual_start = pd.Timestamp(year=last_full_year - 5, month=12, day=20)
+    annual_market = prices_full.loc[prices_full.index >= annual_start, cols_needed].ffill().dropna()
+    if len(annual_market) >= 2:
+        annual_prices = _attach_virtual_cash_series(annual_market, cash_tickers)
+        annual_rets = annual_prices.pct_change().dropna()
+        annual_port_ret = pd.Series(annual_rets[tickers].values @ weights, index=annual_rets.index)
+        annual_bench_ret = annual_rets[bench_ticker]
+        annual_returns = calc_annual_returns(annual_port_ret, annual_bench_ret)
+    else:
+        annual_returns = []
+
     recovery_stats = calc_recovery_stats(port_ret)
     corr_info = calc_correlation_pairs(asset_rets, tickers, weights, metas)
 
@@ -1719,7 +1750,6 @@ def _analyze_portfolio_core(
             continue
         spy_ret = window["SPY"].dropna().pct_change().dropna()
 
-        # Если выбранный бенчмарк (например, VT) ещё не торговался в этом кризисе, сравниваем с S&P 500
         b_col = window[bench_ticker].dropna() if bench_ticker in window.columns else pd.Series(dtype=float)
         if len(b_col) >= len(spy_ret) * 0.8:
             ref_ret = b_col.pct_change().reindex(spy_ret.index).fillna(0.0)
