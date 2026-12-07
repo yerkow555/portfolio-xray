@@ -53,7 +53,6 @@ VIRTUAL_CASH = {
     },
 }
 
-# Валюты, где Yahoo-пара XXXUSD=X (умножаем цену на курс)
 FX_DIRECT_PAIRS = {
     "EUR": "EURUSD=X",
     "GBP": "GBPUSD=X",
@@ -61,7 +60,6 @@ FX_DIRECT_PAIRS = {
     "NZD": "NZDUSD=X",
 }
 
-# Валюты, где Yahoo-пара XXX=X (USD за 1 единицу, делим цену на курс)
 FX_INVERSE_PAIRS = {
     "JPY": "JPY=X",
     "CHF": "CHF=X",
@@ -85,7 +83,6 @@ FX_INVERSE_PAIRS = {
     "ILS": "ILS=X",
 }
 
-# Субъединицы валют (пенсы, агорот, центы ZAR -> делим цену на 100)
 SUBUNIT_CURRENCIES = {
     "GBp": ("GBP", 100.0),
     "GBX": ("GBP", 100.0),
@@ -94,7 +91,6 @@ SUBUNIT_CURRENCIES = {
     "ZAC": ("ZAR", 100.0),
 }
 
-# Суффиксы неамериканских бирж (для определения кросс-часовых портфелей)
 NON_US_EXCHANGE_SUFFIXES = (
     ".L", ".IL", ".DE", ".PA", ".AS", ".SW", ".MI", ".MC", ".BR",
     ".TO", ".V", ".T", ".HK", ".SS", ".SZ", ".KS", ".KQ", ".TW",
@@ -264,7 +260,6 @@ def _call_gemini_json(prompt: str, max_tokens: int = 900, timeout: int = 10) -> 
         "responseMimeType": "application/json",
     }
     if "gemini-3" in model.lower():
-        # Для reasoning-моделей Gemini 3/3.5 temperature игнорируется; задаём лёгкий уровень размышлений
         gen_cfg["thinkingConfig"] = {"thinkingLevel": "LOW"}
     else:
         gen_cfg["temperature"] = 0.25
@@ -314,7 +309,6 @@ def _map_country_to_geo(country: str | None, ticker: str) -> str:
         return "EM"
     if c:
         return "Developed"
-    # Если country отсутствует, проверяем суффикс биржи, а не слепо записываем в США
     if any(ticker.endswith(sfx) for sfx in (".HK", ".SS", ".SZ", ".TW", ".KS", ".KQ", ".NS", ".BO", ".SA", ".MX")):
         return "EM"
     if any(ticker.endswith(sfx) for sfx in (".L", ".DE", ".PA", ".AS", ".SW", ".MI", ".MC", ".T", ".TO", ".AX")):
@@ -337,7 +331,6 @@ def _normalize_weights_dict(raw: dict, allowed_keys: set[str], min_sum: float = 
     if not cleaned:
         return None
     total = sum(cleaned.values())
-    # Допускаем, если источник вернул проценты 0..100 вместо долей 0..1
     if 85.0 <= total <= 115.0:
         cleaned = {k: v / 100.0 for k, v in cleaned.items()}
         total = sum(cleaned.values())
@@ -347,7 +340,7 @@ def _normalize_weights_dict(raw: dict, allowed_keys: set[str], min_sum: float = 
 
 
 def _classify_etf_from_text(name: str, category: str, base_currency: str) -> dict:
-    """Честная базовая классификация ETF строго по официальному названию/категории Yahoo (без выдуманных секторов)."""
+    """Базовая классификация ETF строго по официальному названию и категории Yahoo."""
     u = f"{name or ''} {category or ''}".upper()
     is_acc = any(tok in u for tok in ("(ACC)", " ACC", "ACCUMULAT", "CAPITALIS"))
 
@@ -436,7 +429,6 @@ def _extract_yf_funds_data(tk: yf.Ticker) -> dict:
     except Exception:
         return out
 
-    # 1. Классы активов (акции / облигации / кэш)
     try:
         ac = fd.asset_classes
         if isinstance(ac, dict):
@@ -446,7 +438,6 @@ def _extract_yf_funds_data(tk: yf.Ticker) -> dict:
     except Exception:
         pass
 
-    # 2. Сквозные сектора
     try:
         sw = fd.sector_weightings
         if isinstance(sw, dict) and sw:
@@ -462,7 +453,6 @@ def _extract_yf_funds_data(tk: yf.Ticker) -> dict:
     except Exception:
         pass
 
-    # 3. Топ-холдинги
     try:
         th = fd.top_holdings
         if isinstance(th, pd.DataFrame) and not th.empty:
@@ -491,7 +481,6 @@ def _extract_yf_funds_data(tk: yf.Ticker) -> dict:
     except Exception:
         pass
 
-    # 4. Комиссия (TER) из fund_operations
     try:
         fo = fd.fund_operations
         if isinstance(fo, pd.DataFrame) and not fo.empty:
@@ -504,7 +493,6 @@ def _extract_yf_funds_data(tk: yf.Ticker) -> dict:
     except Exception:
         pass
 
-    # 5. P/E из equity_holdings
     try:
         eh = fd.equity_holdings
         if isinstance(eh, pd.DataFrame) and not eh.empty:
@@ -513,7 +501,6 @@ def _extract_yf_funds_data(tk: yf.Ticker) -> dict:
                 if "price/earnings" in low or "p/e" in low:
                     val = _safe_float(eh.loc[idx_lbl].iloc[0])
                     if val is not None and val > 0:
-                        # Yahoo иногда хранит E/P (например 0.04 -> P/E = 25)
                         pe_cand = (1.0 / val) if val < 0.25 else val
                         if 3.0 <= pe_cand <= 150.0:
                             out["pe"] = round(pe_cand, 1)
@@ -540,19 +527,16 @@ def _validate_gemini_etf_structure(raw: dict, name: str, category: str, text_cls
     if asset_class not in ("equity", "bonds", "gold", "commodities", "crypto", "mixed"):
         return None
 
-    # Сверяем класс активов с официальным названием/категорией Yahoo
     expected_ac = text_cls.get("asset_class")
     u = f"{name or ''} {category or ''}".upper()
     if expected_ac in ("bonds", "gold", "commodities", "crypto") and asset_class != expected_ac:
         logger.info("Rejected Gemini ETF struct: asset_class mismatch (%s vs %s) for %s", asset_class, expected_ac, name)
         return None
     if expected_ac == "equity" and asset_class in ("bonds", "gold", "commodities", "crypto"):
-        # Допускаем, только если название Yahoo вообще не содержит слов про акции/индексы
         if any(k in u for k in ("S&P", "NASDAQ", "WORLD", "EQUITY", "STOCK", "MSCI", "FTSE", "RUSSELL", "DIVIDEND")):
             logger.info("Rejected Gemini ETF struct: equity fund misclassified as %s for %s", asset_class, name)
             return None
 
-    # Проверяем сектора
     if asset_class == "bonds":
         sectors = {"Bonds": 1.0}
     elif asset_class in ("gold", "commodities"):
@@ -564,7 +548,6 @@ def _validate_gemini_etf_structure(raw: dict, name: str, category: str, text_cls
         if not sectors:
             return None
 
-    # Проверяем географию и сверяем с названием фонда
     geo = _normalize_weights_dict(raw.get("geo"), ALLOWED_GEO_KEYS, min_sum=0.90, max_sum=1.10)
     if not geo:
         return None
@@ -577,12 +560,10 @@ def _validate_gemini_etf_structure(raw: dict, name: str, category: str, text_cls
             logger.info("Rejected Gemini ETF struct: ex-US fund with high US geo for %s", name)
             return None
 
-    # Опциональная матрица стилей 3x3 (только для акций)
     style_cells = None
     if asset_class == "equity" and isinstance(raw.get("style_cells"), dict):
         style_cells = _normalize_weights_dict(raw.get("style_cells"), ALLOWED_STYLE_CELLS, min_sum=0.90, max_sum=1.10)
 
-    # Опциональные топ-холдинги (проверяем тикеры и адекватность весов)
     holdings: dict[str, float] = {}
     if asset_class == "equity" and isinstance(raw.get("top_holdings"), dict):
         h_sum = 0.0
@@ -614,7 +595,7 @@ def _validate_gemini_etf_structure(raw: dict, name: str, category: str, text_cls
 def _fetch_gemini_etf_structure(ticker: str, name: str, category: str, text_cls: dict) -> dict | None:
     """
     Запрашивает у Gemini ТОЛЬКО структурный состав ETF (для UCITS/редких фондов без funds_data на Yahoo).
-    Все ответы проходят жёсткую проверку в _validate_gemini_etf_structure и кэшируются на 30 дней.
+    Все ответы проходят жёсткую проверку и кэшируются на 30 дней.
     """
     cache_key = f"etf_struct_v1:{ticker.upper()}"
     with _get_conn() as conn:
@@ -695,23 +676,28 @@ def _fetch_search_meta_fallback(ticker: str) -> dict:
     return {}
 
 
-def _parse_yf_fundamentals(info: dict, fast_info: dict, is_etf: bool, is_acc: bool = False) -> tuple[float | None, float | None, float | None, float | None]:
+def _parse_yf_fundamentals(
+    tk: yf.Ticker,
+    info: dict,
+    fast_info: dict,
+    is_etf: bool,
+    raw_quote_curr: str,
+    is_acc: bool = False,
+) -> tuple[float | None, float | None, float | None, float | None]:
     """
     Безопасно извлекает (market_cap_b, pe, div_yield_pct, ter_pct) без бага «×100».
+    При сбое quoteSummary (401) рассчитывает trailing 12m div_yield через crumb-free tk.dividends.
     """
-    # 1. Капитализация (в млрд USD — конвертируем из локальной валюты позже при необходимости)
     mcap_b = None
     mcap_raw = _safe_float(info.get("marketCap")) or _safe_float(fast_info.get("market_cap"))
     if mcap_raw is not None and mcap_raw > 0:
         mcap_b = round(mcap_raw / 1e9, 2)
 
-    # 2. P/E
     pe_val = None
     pe_raw = _safe_float(info.get("trailingPE")) or _safe_float(info.get("forwardPE"))
     if pe_raw is not None and 1.0 <= pe_raw <= 250.0:
         pe_val = round(pe_raw, 1)
 
-    # 3. Дивидендная доходность (устойчиво к форматам Yahoo Finance)
     div_val = None
     if is_acc:
         div_val = 0.0
@@ -724,14 +710,11 @@ def _parse_yf_fundamentals(info: dict, fast_info: dict, is_etf: bool, is_acc: bo
             or _safe_float(fast_info.get("last_price"))
         )
         div_rate = _safe_float(info.get("trailingAnnualDividendRate")) or _safe_float(info.get("dividendRate"))
-        # Самый надёжный источник: явная сумма дивиденда / цена (не зависит от %/доли)
         if div_rate is not None and price is not None and price > 0 and div_rate >= 0:
-            # Для британских пенсов GBp: dividendRate может быть в фунтах или пенсах — проверяем
             cand = (div_rate / price) * 100.0
             if 0.0 <= cand <= 25.0:
                 div_val = round(cand, 2)
 
-        # Второй по надёжности: trailingAnnualDividendYield или yield (у Yahoo всегда в долях 0..1)
         if div_val is None:
             tady = _safe_float(info.get("trailingAnnualDividendYield"))
             if tady is not None and 0.0 <= tady <= 0.25:
@@ -741,19 +724,31 @@ def _parse_yf_fundamentals(info: dict, fast_info: dict, is_etf: bool, is_acc: bo
             if yld is not None and 0.0 <= yld <= 0.25:
                 div_val = round(yld * 100.0, 2)
 
-        # Последний резерв: dividendYield (в yfinance 1.x уже приходит в процентах, НЕ умножаем на 100!)
         if div_val is None:
             dy = _safe_float(info.get("dividendYield"))
             if dy is not None and 0.0 <= dy <= 25.0:
                 div_val = round(dy, 2)
 
-    # 4. Комиссия ETF (TER): разделяем netExpenseRatio (в %) и annualReportExpenseRatio (в долях)
+        if div_val is None and price is not None and price > 0 and raw_quote_curr not in SUBUNIT_CURRENCIES:
+            try:
+                divs = tk.dividends
+                if divs is not None and not divs.empty:
+                    idx = divs.index.tz_localize(None) if divs.index.tz is not None else divs.index
+                    cutoff_1y = pd.Timestamp.utcnow().tz_localize(None) - pd.Timedelta(days=365)
+                    last_1y = float(divs[idx >= cutoff_1y].sum())
+                    cand = (last_1y / price) * 100.0
+                    if 0.0 <= cand <= 25.0:
+                        div_val = round(cand, 2)
+                elif divs is not None:
+                    div_val = 0.0
+            except Exception:
+                pass
+
     ter_val = 0.0 if not is_etf else None
     if is_etf:
         net_er = _safe_float(info.get("netExpenseRatio"))
         ann_er = _safe_float(info.get("annualReportExpenseRatio"))
         if net_er is not None and net_er >= 0:
-            # В yfinance 1.x netExpenseRatio — уже проценты (0.03 = 0.03%), но на случай доли < 0.005:
             cand = round(net_er * 100.0, 2) if (0.0 < net_er < 0.005) else round(net_er, 2)
             if 0.0 <= cand <= 3.5:
                 ter_val = cand
@@ -763,6 +758,23 @@ def _parse_yf_fundamentals(info: dict, fast_info: dict, is_etf: bool, is_acc: bo
                 ter_val = cand
 
     return mcap_b, pe_val, div_val, ter_val
+
+
+def _save_meta_cache(ticker: str, meta: dict) -> None:
+    try:
+        with _get_conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO meta_cache (ticker, updated_at, meta_json)
+                VALUES (?, ?, ?)
+                ON CONFLICT(ticker) DO UPDATE SET
+                    updated_at = excluded.updated_at,
+                    meta_json = excluded.meta_json
+                """,
+                (ticker, _today_str(), json.dumps(meta, ensure_ascii=False)),
+            )
+    except Exception as exc:
+        logger.warning("Failed to save meta_cache for %s: %s", ticker, exc)
 
 
 def get_asset_meta(ticker: str) -> dict:
@@ -909,7 +921,6 @@ def get_asset_meta(ticker: str) -> dict:
         proxy = text_cls["proxy"]
         meta_source = "yahoo"
 
-        # Уточняем облигационные фонды по asset_classes от Yahoo
         if fd["bond_weight"] >= 0.65 and not sectors:
             sectors = {"Bonds": 1.0}
             defensive = True
@@ -917,11 +928,7 @@ def get_asset_meta(ticker: str) -> dict:
             currency_lbl = f"Облигации ({display_base_curr})"
             proxy = "VFITX"
 
-        # Если Yahoo не отдал сквозные сектора для акционного/смешанного ETF (часто у UCITS), пробуем валидируемый Gemini
-        need_gemini_struct = (
-            not sectors
-            and text_cls["asset_class"] == "equity"
-        )
+        need_gemini_struct = (not sectors and text_cls["asset_class"] == "equity")
         if need_gemini_struct:
             g_struct = _fetch_gemini_etf_structure(t, name, category, text_cls)
             if g_struct:
@@ -954,7 +961,9 @@ def get_asset_meta(ticker: str) -> dict:
         elif not sectors:
             sectors = text_cls["sectors"]
 
-        mcap_b, pe_val, div_val, ter_val = _parse_yf_fundamentals(info, fast_info, is_etf=True, is_acc=is_acc)
+        mcap_b, pe_val, div_val, ter_val = _parse_yf_fundamentals(
+            tk, info, fast_info, is_etf=True, raw_quote_curr=raw_quote_curr, is_acc=is_acc
+        )
         if fd["ter"] is not None:
             ter_val = fd["ter"]
         if pe_val is None and fd["pe"] is not None:
@@ -964,7 +973,6 @@ def get_asset_meta(ticker: str) -> dict:
         if is_acc:
             div_val = 0.0
 
-        # Если широкий индекс акций (например S&P 500) не имеет style_cells, но есть P/E — оставим None, calc_style_box разложит аккуратно
         meta = {
             "meta_v": META_SCHEMA_VERSION,
             "ticker": t,
@@ -996,12 +1004,13 @@ def get_asset_meta(ticker: str) -> dict:
         _save_meta_cache(t, meta)
         return meta
 
-    # Обычная акция (EQUITY)
     sector_en = str(info.get("sector") or "Other").strip()
     if sector_en not in ALLOWED_ALL_SECTORS:
         sector_en = "Other"
 
-    mcap_b, pe_val, div_val, _ = _parse_yf_fundamentals(info, fast_info, is_etf=False)
+    mcap_b, pe_val, div_val, _ = _parse_yf_fundamentals(
+        tk, info, fast_info, is_etf=False, raw_quote_curr=raw_quote_curr
+    )
     geo_code = _map_country_to_geo(info.get("country"), t)
     currency_lbl = "USD (выручка KZT)" if geo_code == "KZ" else display_base_curr
 
@@ -1036,23 +1045,6 @@ def get_asset_meta(ticker: str) -> dict:
     if sector_en != "Other" or mcap_b:
         _save_meta_cache(t, meta)
     return meta
-
-
-def _save_meta_cache(ticker: str, meta: dict) -> None:
-    try:
-        with _get_conn() as conn:
-            conn.execute(
-                """
-                INSERT INTO meta_cache (ticker, updated_at, meta_json)
-                VALUES (?, ?, ?)
-                ON CONFLICT(ticker) DO UPDATE SET
-                    updated_at = excluded.updated_at,
-                    meta_json = excluded.meta_json
-                """,
-                (ticker, _today_str(), json.dumps(meta, ensure_ascii=False)),
-            )
-    except Exception as exc:
-        logger.warning("Failed to save meta_cache for %s: %s", ticker, exc)
 
 
 def download_close_prices(tickers: list[str], start: str = "1999-12-01") -> pd.DataFrame:
@@ -1151,16 +1143,13 @@ def _convert_prices_to_usd(
     tickers: list[str],
     metas: dict[str, dict],
 ) -> tuple[pd.DataFrame, list[str], list[str]]:
-    """
-    Конвертирует ценовые ряды всех недолларовых бумаг в единую базу USD по историческим курсам Yahoo.
-    Также переводит капитализацию акций из локальной валюты в USD.
-    """
+    """Конвертирует ценовые ряды всех недолларовых бумаг в единую базу USD по историческим курсам Yahoo."""
     out = prices_full.copy()
     fx_converted: list[str] = []
     fx_warnings: list[str] = []
 
-    needed_fx_tickers: dict[str, tuple[str, str]] = {}  # currency -> (fx_ticker, mode: "mul"|"div")
-    ticker_currency_plan: dict[str, tuple[float, str | None]] = {}  # ticker -> (subunit_div, base_curr)
+    needed_fx_tickers: dict[str, tuple[str, str]] = {}
+    ticker_currency_plan: dict[str, tuple[float, str | None]] = {}
 
     for t in tickers:
         m = metas[t]
@@ -1224,10 +1213,7 @@ def _convert_prices_to_usd(
 
 
 def classify_position(meta: dict, beta: float, vol_pct: float) -> tuple[str, str]:
-    """
-    Возвращает (Профиль актива, Роль в портфеле) на основе объективных критериев:
-    класса активов, реальной капитализации, беты и волатильности — без ярлыка «Точечная ставка» для крупных компаний.
-    """
+    """Возвращает (Профиль актива, Роль в портфеле) на основе класса активов, капитализации, беты и волатильности."""
     if meta.get("is_cash"):
         vc = VIRTUAL_CASH[meta["ticker"]]
         return (vc["profile"], vc["role"])
@@ -1279,10 +1265,11 @@ def classify_position(meta: dict, beta: float, vol_pct: float) -> tuple[str, str
             return (f"{cap_label} · {sec_ru}", "Малый кап · риск")
         return (f"{cap_label} · {sec_ru}", "Малый бизнес")
 
-    # Если Yahoo не вернул капитализацию
     if beta >= 1.35 or vol_pct >= 38.0:
         return (f"{cap_label} · {sec_ru}", "Волатильная акция")
     return (f"{cap_label} · {sec_ru}", "Отдельная акция")
+
+
 def max_drawdown(returns_series: pd.Series) -> float:
     if returns_series.empty:
         return 0.0
@@ -1352,7 +1339,7 @@ def calc_annual_returns(port_ret: pd.Series, bench_ret: pd.Series) -> list[dict]
     latest_year = int(latest_dt.year)
     is_latest_ytd = (latest_dt.month < 12 or latest_dt.day < 28)
     last_full_year = latest_year - 1 if is_latest_ytd else latest_year
-    min_full_year = last_full_year - 4  # 5 полных календарных лет
+    min_full_year = last_full_year - 4
 
     out = []
     years = sorted(y for y in df.index.year.unique() if y >= min_full_year)
@@ -1392,7 +1379,7 @@ def calc_correlation_pairs(
     metas: dict[str, dict],
     use_weekly: bool = False,
 ) -> dict:
-    """Находит пары-двойники, слабо связанные пары и эффективное число активов (на недельных барах при кросс-биржевых активах)."""
+    """Находит пары-двойники, слабо связанные пары и эффективное число активов."""
     n = len(tickers)
     if n < 2:
         return {
@@ -1498,7 +1485,6 @@ def calc_composition_xray(
     top_holdings.sort(key=lambda x: x["total_pct"], reverse=True)
     top_holdings = top_holdings[:6]
 
-    # Сквозной P/E (гармоническое среднее по прибыльным акциям/акционным ETF + честное покрытие)
     equity_w_total = 0.0
     pe_w_sum = 0.0
     inv_pe_sum = 0.0
@@ -1506,7 +1492,14 @@ def calc_composition_xray(
         m = metas[t]
         w = float(weights[i])
         sectors = m.get("sectors") or {}
-        is_non_eq = m.get("is_cash") or m.get("is_crypto") or m.get("defensive") or "Bonds" in sectors or "Gold / Commodities" in sectors or "Crypto" in sectors
+        is_non_eq = (
+            m.get("is_cash")
+            or m.get("is_crypto")
+            or m.get("defensive")
+            or "Bonds" in sectors
+            or "Gold / Commodities" in sectors
+            or "Crypto" in sectors
+        )
         if not is_non_eq:
             equity_w_total += w
         pe_v = m.get("pe")
@@ -1517,7 +1510,6 @@ def calc_composition_xray(
     portfolio_pe = round(pe_w_sum / inv_pe_sum, 1) if (pe_w_sum >= 0.05 and inv_pe_sum > 0) else None
     pe_coverage_pct = round(min(100.0, (pe_w_sum / equity_w_total) * 100.0), 0) if equity_w_total > 0.01 else 0.0
 
-    # Дивидендная / процентная доходность
     div_yield_pct = 0.0
     div_missing_pct = 0.0
     for i, t in enumerate(tickers):
@@ -1531,7 +1523,6 @@ def calc_composition_xray(
     annual_div_10k = int(round(10000.0 * (div_yield_pct / 100.0), 0))
     monthly_div_10k = round(annual_div_10k / 12.0, 1)
 
-    # Комиссия TER по ETF (без выдумывания, если Yahoo не отдал TER)
     ter_sum = 0.0
     etf_weight_pct = 0.0
     ter_missing_etf_pct = 0.0
@@ -1609,13 +1600,19 @@ def calc_style_box(tickers: list[str], weights: np.ndarray, metas: dict[str, dic
         w_pct = float(weights[i] * 100.0)
         m = metas[t]
         sectors = m.get("sectors") or {}
-        if m.get("is_cash") or m.get("is_crypto") or m.get("defensive") or "Bonds" in sectors or "Gold / Commodities" in sectors or "Crypto" in sectors:
+        if (
+            m.get("is_cash")
+            or m.get("is_crypto")
+            or m.get("defensive")
+            or "Bonds" in sectors
+            or "Gold / Commodities" in sectors
+            or "Crypto" in sectors
+        ):
             non_equity_pct += w_pct
             continue
 
         equity_pct += w_pct
 
-        # Если есть проверенная сквозная матрица стилей ETF
         style_cells = m.get("style_cells")
         if isinstance(style_cells, dict) and style_cells:
             for k, share in style_cells.items():
@@ -1649,7 +1646,6 @@ def calc_style_box(tickers: list[str], weights: np.ndarray, metas: dict[str, dic
             classified_equity_pct += w_pct
             continue
 
-        # Отдельная акция: классифицируем только если есть реальная капитализация
         mcap = float(m.get("market_cap_b") or 0.0)
         if mcap <= 0.0:
             continue
@@ -1729,12 +1725,10 @@ def calc_health_passport(
     ter = composition.get("ter_pct")
     cash_pct = float(composition["cash_weight_pct"])
 
-    # 1. Эффективность (КПД)
     eff_base = np.clip(45.0 + sharpe * 40.0, 10.0, 95.0)
     eff_bonus = np.clip((sharpe - bench_sharpe) * 18.0, -15.0, 15.0)
     score_eff = int(round(float(np.clip(eff_base + eff_bonus, 10.0, 100.0))))
 
-    # 2. Диверсификация (широкий индексный ETF не штрафуется как одна бумага)
     eff_n = float(corr_info["effective_n"])
     eff_n_adjusted = max(eff_n, 1.0 + (broad_etf_weight / 100.0) * 3.0)
     non_cash_sectors = {k: v for k, v in sectors_breakdown.items() if k != SECTOR_RU["Cash"]}
@@ -1750,14 +1744,11 @@ def calc_health_passport(
     div_geo_bonus = min(6.0, max(0, geo_regions - 1) * 3.0)
     score_div = int(round(float(np.clip(div_eff_part + div_sec_part + div_hold_part + div_geo_bonus, 12.0, 100.0))))
 
-    # 3. Стрессоустойчивость
     mdd_score = np.clip(100.0 - max(0.0, mdd_abs - 8.0) * 1.65, 10.0, 100.0)
     es_score = np.clip(100.0 - max(0.0, es_abs - 4.0) * 3.2, 10.0, 100.0)
     buf_bonus = np.clip(defensive_and_cash_weight * 0.25, 0.0, 12.0)
     score_res = int(round(float(np.clip(0.55 * mdd_score + 0.45 * es_score + buf_bonus, 12.0, 100.0))))
 
-    # 4. Контроль риска: штрафуем перекос в отдельные акции / узкие тематические активы,
-    # а НЕ широкое индексное ядро в паре с кэшем или облигациями
     if cash_pct >= 99.5:
         score_ctrl = 95
     else:
@@ -1766,7 +1757,6 @@ def calc_health_passport(
             if not p.get("is_cash") and not (p.get("is_etf") and p.get("broad"))
         ]
         if not concentrated_positions:
-            # Портфель целиком из широких ETF и кэша
             score_ctrl = int(round(float(np.clip(84.0 + min(12.0, defensive_and_cash_weight * 0.2), 75.0, 96.0))))
         else:
             max_conc_rc = max(float(p["risk_contrib_pct"]) for p in concentrated_positions)
@@ -1778,7 +1768,6 @@ def calc_health_passport(
             ctrl_pen = np.clip(max(0.0, max_gap - 10.0) * 1.15, 0.0, 30.0)
             score_ctrl = int(round(float(np.clip(ctrl_base - ctrl_pen, 15.0, 98.0))))
 
-    # 5. Низкие издержки (TER)
     if ter is None:
         score_cost = 75
     else:
@@ -1792,7 +1781,6 @@ def calc_health_passport(
         + 0.10 * score_cost
     ))
 
-    # Архетип портфеля
     beta = float(metrics["beta_vs_spy"])
     tech_pct = float(metrics["effective_tech_pct"])
     if cash_pct >= 70.0:
@@ -1981,7 +1969,6 @@ def calc_max_sharpe_optimization(
     opt_sharpe = float((opt_cagr - risk_free_rate) / opt_vol) if opt_vol > 1e-6 else 0.0
     opt_mdd = max_drawdown(opt_port_ret)
 
-    # Если оптимизатор не улучшил текущий Sharpe (например, из-за ограничений на доли), возвращаем текущие веса
     if opt_sharpe < cur_sharpe + 0.005:
         pct_arr = np.round(weights * 100.0, 1)
         opt_cagr, opt_vol, opt_sharpe = cur_cagr, cur_vol, cur_sharpe
@@ -2123,25 +2110,33 @@ def generate_portfolio_ai_review(review_token: str) -> dict | None:
 
 def calc_capture_ratios(port_daily: pd.Series, bench_daily: pd.Series) -> tuple[float, float]:
     """Считает Upside и Downside Capture Ratio по месячным доходностям."""
-    df = pd.DataFrame({"p": port_daily, "b": bench_daily})
-    monthly = (1 + df).groupby(df.index.to_period("M")).prod() - 1
+    df = pd.DataFrame({"p": port_daily, "b": bench_daily}).dropna()
+    if df.empty:
+        return 100.0, 100.0
+    monthly = (1.0 + df).groupby(df.index.to_period("M")).prod() - 1.0
 
     up = monthly[monthly["b"] > 0]
     down = monthly[monthly["b"] < 0]
 
+    upside = 100.0
     if len(up) > 0:
-        up_p = (1 + up["p"]).prod() ** (12 / len(up)) - 1
-        up_b = (1 + up["b"]).prod() ** (12 / len(up)) - 1
-        upside = float((up_p / up_b) * 100) if abs(up_b) > 1e-6 else 100.0
-    else:
-        upside = 100.0
+        p_prod = float((1.0 + up["p"]).prod())
+        b_prod = float((1.0 + up["b"]).prod())
+        if p_prod > 0 and b_prod > 0:
+            up_p = p_prod ** (12.0 / len(up)) - 1.0
+            up_b = b_prod ** (12.0 / len(up)) - 1.0
+            if abs(up_b) > 1e-6:
+                upside = float((up_p / up_b) * 100.0)
 
+    downside = 100.0
     if len(down) > 0:
-        dn_p = (1 + down["p"]).prod() ** (12 / len(down)) - 1
-        dn_b = (1 + down["b"]).prod() ** (12 / len(down)) - 1
-        downside = float((dn_p / dn_b) * 100) if abs(dn_b) > 1e-6 else 100.0
-    else:
-        downside = 100.0
+        p_prod = float((1.0 + down["p"]).prod())
+        b_prod = float((1.0 + down["b"]).prod())
+        if p_prod > 0 and b_prod > 0:
+            dn_p = p_prod ** (12.0 / len(down)) - 1.0
+            dn_b = b_prod ** (12.0 / len(down)) - 1.0
+            if abs(dn_b) > 1e-6:
+                downside = float((dn_p / dn_b) * 100.0)
 
     return round(upside, 0), round(downside, 0)
 
@@ -2253,24 +2248,41 @@ def _attach_virtual_cash_series(df: pd.DataFrame, cash_tickers: list[str]) -> pd
     return out
 
 
-def _calc_beta_corr(s_a: pd.Series, s_b: pd.Series, use_weekly: bool) -> tuple[float, float]:
-    """Считает бету и корреляцию (на недельных барах для кросс-биржевых портфелей)."""
-    if use_weekly and len(s_a) >= 40:
-        df = pd.DataFrame({"a": s_a, "b": s_b})
+def _as_1d_series(obj: pd.Series | pd.DataFrame) -> pd.Series:
+    """Гарантирует одномерный pd.Series (защита от случайных дублей колонок)."""
+    if isinstance(obj, pd.DataFrame):
+        return obj.iloc[:, 0]
+    return obj
+
+
+def _calc_beta_corr(s_a: pd.Series | pd.DataFrame, s_b: pd.Series | pd.DataFrame, use_weekly: bool) -> tuple[float, float]:
+    """Считает бету и корреляцию (на недельных барах для кросс-биржевых портфелей) безопасно для любых форм рядов."""
+    sa = _as_1d_series(s_a)
+    sb = _as_1d_series(s_b)
+    df = pd.DataFrame({"a": sa, "b": sb}).dropna()
+    if len(df) < 5:
+        return 0.0, 0.0
+
+    if use_weekly and len(df) >= 40:
         wk = (1.0 + df).resample("W-FRI").prod() - 1.0
         wk = wk.dropna()
         if len(wk) >= 20:
-            s_a, s_b = wk["a"], wk["b"]
+            df = wk
 
-    var_b = float(np.var(s_b, ddof=1))
-    std_a = float(s_a.std())
+    a = df["a"].to_numpy(dtype=float)
+    b = df["b"].to_numpy(dtype=float)
+    std_a = float(np.std(a, ddof=1))
+    var_b = float(np.var(b, ddof=1))
     if std_a <= 1e-9 or var_b <= 1e-12:
         return 0.0, 0.0
-    beta = float(np.cov(s_a, s_b)[0, 1] / var_b)
-    corr = float(s_a.corr(s_b))
-    if math.isnan(corr):
+
+    cov_ab = float(np.cov(a, b, ddof=1)[0, 1])
+    beta = cov_ab / var_b
+    std_b = math.sqrt(var_b)
+    corr = cov_ab / (std_a * std_b) if std_b > 1e-12 else 0.0
+    if math.isnan(corr) or math.isinf(corr):
         corr = 0.0
-    return beta, corr
+    return float(beta), float(np.clip(corr, -1.0, 1.0))
 
 
 def _analyze_portfolio_core(
@@ -2300,13 +2312,17 @@ def _analyze_portfolio_core(
     raw_weights = np.array([merged[t] for t in tickers], dtype=float)
     weights = raw_weights / raw_weights.sum()
 
-    # Параллельно подгружаем живые метаданные (включая бенчмарк для актуального P/E)
     meta_targets = list(dict.fromkeys(tickers + [bench_ticker]))
     metas_all: dict[str, dict] = {}
-    with ThreadPoolExecutor(max_workers=min(5, len(meta_targets))) as pool:
-        futures = {t: pool.submit(get_asset_meta, t) for t in meta_targets}
-        for t, fut in futures.items():
-            metas_all[t] = fut.result()
+    first_market = next((t for t in meta_targets if t not in VIRTUAL_CASH), None)
+    if first_market:
+        metas_all[first_market] = get_asset_meta(first_market)
+    rest_targets = [t for t in meta_targets if t not in metas_all]
+    if rest_targets:
+        with ThreadPoolExecutor(max_workers=min(3, len(rest_targets))) as pool:
+            futures = {t: pool.submit(get_asset_meta, t) for t in rest_targets}
+            for t, fut in futures.items():
+                metas_all[t] = fut.result()
 
     metas = {t: metas_all[t] for t in tickers}
     bench_meta = metas_all[bench_ticker]
@@ -2317,21 +2333,19 @@ def _analyze_portfolio_core(
 
     all_needed = list(set(real_tickers + [bench_ticker, "SPY"] + proxies))
     prices_full = download_close_prices(all_needed, start="1999-12-01")
+    prices_full = prices_full[~prices_full.index.duplicated(keep="last")]
 
     missing = [t for t in real_tickers if t not in prices_full.columns or prices_full[t].dropna().empty]
     if missing:
         raise ValueError(f"Не найдены данные по тикерам: {', '.join(missing)}")
 
-    # Конвертируем все недолларовые активы в единую базу USD по историческим курсам Yahoo
     prices_full, fx_converted, fx_warnings = _convert_prices_to_usd(prices_full, real_tickers, metas)
 
-    # Определяем, есть ли кросс-биржевые активы (Лондон/Европа/Азия) или 24/7 крипто
     has_non_us_exchange = any(t.endswith(NON_US_EXCHANGE_SUFFIXES) for t in real_tickers)
     has_crypto = any(metas[t].get("is_crypto") for t in real_tickers)
     use_weekly_beta = has_non_us_exchange or has_crypto
 
-    # Выравниваем строго по торговым дням бенчмарка (защита от 365-дневного крипто-шума и чужих праздников)
-    bench_calendar = prices_full[bench_ticker].dropna().index
+    bench_calendar = prices_full[bench_ticker].dropna().index.drop_duplicates()
     target_start = bench_calendar.max() - pd.DateOffset(years=5)
     cols_needed = list(dict.fromkeys(real_tickers + [bench_ticker, "SPY"]))
 
@@ -2354,12 +2368,11 @@ def _analyze_portfolio_core(
 
     rets = recent_prices.pct_change().dropna()
     asset_rets = rets[tickers]
-    bench_ret = rets[bench_ticker]
-    spy_ret_recent = rets["SPY"]
+    bench_ret = _as_1d_series(rets[bench_ticker])
+    spy_ret_recent = _as_1d_series(rets["SPY"])
     port_ret = pd.Series(asset_rets.values @ weights, index=rets.index)
 
     n_days = len(port_ret)
-    # Реальный календарный срок (чтобы 24/7 крипто и праздники никогда не искажали CAGR)
     period_years_exact = max(0.15, (recent_prices.index[-1] - recent_prices.index[0]).days / 365.25)
     periods_per_year = n_days / period_years_exact
     period_years = round(period_years_exact, 1)
@@ -2368,7 +2381,6 @@ def _analyze_portfolio_core(
     chart_data = build_growth_chart(port_ret, bench_ret, recent_prices.index[0], period_years_exact)
     drawdown_data = build_drawdown_chart(port_ret, bench_ret, recent_prices.index[0], period_years_exact)
 
-    # Таблица доходности по годам: 5 последних полных календарных лет + текущий YTD
     latest_market_dt = bench_calendar.max()
     is_latest_ytd = (latest_market_dt.month < 12 or latest_market_dt.day < 28)
     last_full_year = int(latest_market_dt.year) - 1 if is_latest_ytd else int(latest_market_dt.year)
@@ -2378,7 +2390,7 @@ def _analyze_portfolio_core(
         annual_prices = _attach_virtual_cash_series(annual_market, cash_tickers)
         annual_rets = annual_prices.pct_change().dropna()
         annual_port_ret = pd.Series(annual_rets[tickers].values @ weights, index=annual_rets.index)
-        annual_bench_ret = annual_rets[bench_ticker]
+        annual_bench_ret = _as_1d_series(annual_rets[bench_ticker])
         annual_returns = calc_annual_returns(annual_port_ret, annual_bench_ret)
     else:
         annual_returns = []
@@ -2433,7 +2445,7 @@ def _analyze_portfolio_core(
             a_beta_spy = 0.0
             a_vol_pct = 0.0
         else:
-            a_ret = asset_rets[t]
+            a_ret = _as_1d_series(asset_rets[t])
             a_beta, _ = _calc_beta_corr(a_ret, bench_ret, use_weekly=use_weekly_beta)
             a_beta_spy, _ = _calc_beta_corr(a_ret, spy_ret_recent, use_weekly=use_weekly_beta)
             a_vol_pct = float(a_ret.std() * math.sqrt(periods_per_year) * 100.0)
@@ -2565,17 +2577,18 @@ def _analyze_portfolio_core(
             f"Смещение в сторону традиционных отраслей, защитных активов или кэша снижает зависимость от техгигантов."
         )
 
-    # Расчёт беты прокси-инструментов к SPY на актуальном 5-летнем окне (чтобы не было двойного плеча в кризисах)
-    proxy_beta_spy_map: dict[str, float] = {}
+    proxy_beta_spy_map: dict[str, float] = {"SPY": 1.0}
     for px in proxies:
-        if px in prices_full.columns:
+        if px == "SPY":
+            proxy_beta_spy_map[px] = 1.0
+            continue
+        if px in prices_full.columns and "SPY" in prices_full.columns:
             px_s = prices_full[[px, "SPY"]].reindex(bench_calendar).ffill().loc[lambda d: d.index >= target_start].dropna()
             if len(px_s) >= 60:
                 px_r = px_s.pct_change().dropna()
                 pb, _ = _calc_beta_corr(px_r[px], px_r["SPY"], use_weekly=False)
                 proxy_beta_spy_map[px] = pb
 
-    # Реалистичные ставки денежного рынка по историческим кризисам
     crisis_mmf_rates = {"dotcom": 0.035, "gfc": 0.015, "covid": 0.005, "rates2022": 0.015}
 
     crisis_results = []
@@ -2583,7 +2596,7 @@ def _analyze_portfolio_core(
         window = prices_full.loc[c["start"]:c["end"]]
         if "SPY" not in window.columns or window["SPY"].dropna().empty:
             continue
-        spy_c_idx = window["SPY"].dropna().index
+        spy_c_idx = window["SPY"].dropna().index.drop_duplicates()
         spy_c_ret = window["SPY"].reindex(spy_c_idx).pct_change().dropna()
         if spy_c_ret.empty:
             continue
@@ -2632,7 +2645,6 @@ def _analyze_portfolio_core(
                     if m.get("defensive"):
                         r = p_ret
                     else:
-                        # Относительный коэффициент к прокси (исключает двойное умножение беты и не зависит от выбранного бенчмарка)
                         rel_scale = float(np.clip(asset_beta_spy_map[t] / px_beta, 0.70, 1.45))
                         r = p_ret * rel_scale
             synth_port_ret += r * weights[i]
@@ -2750,7 +2762,6 @@ def _analyze_portfolio_core(
         etf_cap=0.65,
     )
 
-    # Готовим контекст и токен для отдельного фонового запроса /api/ai-review
     ai_review_token = None
     if os.getenv("GEMINI_API_KEY", "").strip():
         sig_items = sorted((p["ticker"], round(p["weight_pct"], 1)) for p in positions_table)
