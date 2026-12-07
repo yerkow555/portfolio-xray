@@ -144,6 +144,17 @@ SCHD_SECTORS = {
     "Basic Materials": 0.02,
 }
 
+# Сквозная матрица стилей (3x3: large/mid/small x value/blend/growth) для популярных ETF
+ETF_STYLE_MAP = {
+    "SP500": {"large_value": 0.25, "large_blend": 0.38, "large_growth": 0.32, "mid_blend": 0.05},
+    "VTI": {"large_value": 0.22, "large_blend": 0.33, "large_growth": 0.27, "mid_value": 0.05, "mid_blend": 0.05, "mid_growth": 0.04, "small_blend": 0.04},
+    "WORLD": {"large_value": 0.24, "large_blend": 0.33, "large_growth": 0.23, "mid_value": 0.06, "mid_blend": 0.06, "mid_growth": 0.04, "small_blend": 0.04},
+    "INTL": {"large_value": 0.30, "large_blend": 0.32, "large_growth": 0.18, "mid_value": 0.08, "mid_blend": 0.07, "mid_growth": 0.05},
+    "QQQ": {"large_blend": 0.25, "large_growth": 0.72, "mid_growth": 0.03},
+    "SEMI": {"large_blend": 0.15, "large_growth": 0.78, "mid_growth": 0.07},
+    "SCHD": {"large_value": 0.65, "large_blend": 0.25, "mid_value": 0.10},
+}
+
 # Топ-холдинги популярных ETF (для выявления скрытых пересечений)
 SP500_HOLDINGS = {
     "NVDA": 0.068, "AAPL": 0.068, "MSFT": 0.062, "AMZN": 0.039, "META": 0.026,
@@ -171,89 +182,86 @@ SMH_HOLDINGS = {
 }
 
 KNOWN_ETFS = {
-    # Индексные США и Мир
     "VOO": {
         "name": "Vanguard S&P 500 ETF", "broad": True, "proxy": "SPY",
-        "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS,
+        "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS, "style": "SP500",
         "ter": 0.03, "pe": 25.0, "div_yield": 1.25, "geo": {"US": 1.0}, "currency": "USD",
     },
     "SPY": {
         "name": "SPDR S&P 500 ETF", "broad": True, "proxy": "SPY",
-        "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS,
+        "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS, "style": "SP500",
         "ter": 0.09, "pe": 25.0, "div_yield": 1.22, "geo": {"US": 1.0}, "currency": "USD",
     },
     "IVV": {
         "name": "iShares Core S&P 500", "broad": True, "proxy": "SPY",
-        "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS,
+        "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS, "style": "SP500",
         "ter": 0.03, "pe": 25.0, "div_yield": 1.25, "geo": {"US": 1.0}, "currency": "USD",
     },
     "CSPX.L": {
         "name": "S&P 500 UCITS ETF", "broad": True, "proxy": "SPY",
-        "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS,
+        "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS, "style": "SP500",
         "ter": 0.07, "pe": 25.0, "div_yield": 0.0, "geo": {"US": 1.0}, "currency": "USD",
     },
     "VUAA.L": {
         "name": "Vanguard S&P 500 UCITS", "broad": True, "proxy": "SPY",
-        "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS,
+        "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS, "style": "SP500",
         "ter": 0.07, "pe": 25.0, "div_yield": 0.0, "geo": {"US": 1.0}, "currency": "USD",
     },
     "VTI": {
         "name": "Total US Market ETF", "broad": True, "proxy": "SPY",
-        "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS,
+        "sectors": SP500_SECTORS, "holdings": SP500_HOLDINGS, "style": "VTI",
         "ter": 0.03, "pe": 24.5, "div_yield": 1.30, "geo": {"US": 1.0}, "currency": "USD",
     },
     "VWRA.L": {
         "name": "FTSE All-World UCITS", "broad": True, "proxy": "SPY",
-        "sectors": WORLD_SECTORS, "holdings": WORLD_HOLDINGS,
+        "sectors": WORLD_SECTORS, "holdings": WORLD_HOLDINGS, "style": "WORLD",
         "ter": 0.22, "pe": 21.0, "div_yield": 0.0, "geo": {"US": 0.63, "Developed": 0.27, "EM": 0.10}, "currency": "Мультивалюта (листинг USD)",
     },
     "VT": {
         "name": "Total World Stock ETF", "broad": True, "proxy": "SPY",
-        "sectors": WORLD_SECTORS, "holdings": WORLD_HOLDINGS,
+        "sectors": WORLD_SECTORS, "holdings": WORLD_HOLDINGS, "style": "WORLD",
         "ter": 0.07, "pe": 21.0, "div_yield": 1.85, "geo": {"US": 0.63, "Developed": 0.27, "EM": 0.10}, "currency": "Мультивалюта (листинг USD)",
     },
     "VXUS": {
         "name": "Total International Stock ETF", "broad": True, "proxy": "SPY",
-        "sectors": WORLD_SECTORS, "holdings": {},
+        "sectors": WORLD_SECTORS, "holdings": {}, "style": "INTL",
         "ter": 0.07, "pe": 15.5, "div_yield": 3.05, "geo": {"Developed": 0.73, "EM": 0.27}, "currency": "Мультивалюта (листинг USD)",
     },
     "VEA": {
         "name": "FTSE Developed Markets ETF", "broad": True, "proxy": "SPY",
-        "sectors": WORLD_SECTORS, "holdings": {},
+        "sectors": WORLD_SECTORS, "holdings": {}, "style": "INTL",
         "ter": 0.06, "pe": 16.0, "div_yield": 3.10, "geo": {"Developed": 1.0}, "currency": "Мультивалюта (листинг USD)",
     },
     "VWO": {
         "name": "FTSE Emerging Markets ETF", "broad": True, "proxy": "SPY",
-        "sectors": WORLD_SECTORS, "holdings": {},
+        "sectors": WORLD_SECTORS, "holdings": {}, "style": "INTL",
         "ter": 0.08, "pe": 14.0, "div_yield": 3.20, "geo": {"EM": 1.0}, "currency": "Мультивалюта (листинг USD)",
     },
-    # Технологии и дивиденды
     "QQQ": {
         "name": "Nasdaq 100 ETF", "broad": False, "proxy": "QQQ",
-        "sectors": QQQ_SECTORS, "holdings": QQQ_HOLDINGS,
+        "sectors": QQQ_SECTORS, "holdings": QQQ_HOLDINGS, "style": "QQQ",
         "ter": 0.20, "pe": 32.0, "div_yield": 0.58, "geo": {"US": 1.0}, "currency": "USD",
     },
     "QQQM": {
         "name": "Nasdaq 100 ETF", "broad": False, "proxy": "QQQ",
-        "sectors": QQQ_SECTORS, "holdings": QQQ_HOLDINGS,
+        "sectors": QQQ_SECTORS, "holdings": QQQ_HOLDINGS, "style": "QQQ",
         "ter": 0.15, "pe": 32.0, "div_yield": 0.60, "geo": {"US": 1.0}, "currency": "USD",
     },
     "SMH": {
         "name": "Semiconductor ETF", "broad": False, "proxy": "XLK",
-        "sectors": {"Technology": 1.0}, "holdings": SMH_HOLDINGS,
+        "sectors": {"Technology": 1.0}, "holdings": SMH_HOLDINGS, "style": "SEMI",
         "ter": 0.35, "pe": 34.0, "div_yield": 0.45, "geo": {"US": 0.80, "Developed": 0.08, "EM": 0.12}, "currency": "USD",
     },
     "SOXX": {
         "name": "Semiconductor ETF", "broad": False, "proxy": "XLK",
-        "sectors": {"Technology": 1.0}, "holdings": SMH_HOLDINGS,
+        "sectors": {"Technology": 1.0}, "holdings": SMH_HOLDINGS, "style": "SEMI",
         "ter": 0.35, "pe": 33.0, "div_yield": 0.65, "geo": {"US": 0.82, "Developed": 0.08, "EM": 0.10}, "currency": "USD",
     },
     "SCHD": {
         "name": "US Dividend Equity ETF", "broad": True, "proxy": "XLP",
-        "sectors": SCHD_SECTORS, "holdings": SCHD_HOLDINGS,
+        "sectors": SCHD_SECTORS, "holdings": SCHD_HOLDINGS, "style": "SCHD",
         "ter": 0.06, "pe": 16.5, "div_yield": 3.55, "geo": {"US": 1.0}, "currency": "USD",
     },
-    # Облигации (профильные прокси с историей до 2000 года)
     "TLT": {
         "name": "US Treasury 20+ Yr ETF", "broad": False, "proxy": "VUSTX",
         "sectors": {"Bonds": 1.0}, "holdings": {}, "defensive": True,
@@ -284,7 +292,6 @@ KNOWN_ETFS = {
         "sectors": {"Bonds": 1.0}, "holdings": {}, "defensive": True,
         "ter": 0.03, "pe": None, "div_yield": 4.05, "geo": {"US": 1.0}, "currency": "Облигации (USD)",
     },
-    # Драгметаллы и сырьё (GC=F — фьючерс на золото с 2000 года)
     "GLD": {
         "name": "SPDR Gold Shares", "broad": False, "proxy": "GC=F",
         "sectors": {"Gold / Commodities": 1.0}, "holdings": {}, "defensive": True,
@@ -320,7 +327,6 @@ KNOWN_ETFS = {
         "sectors": {"Gold / Commodities": 1.0}, "holdings": {}, "defensive": True,
         "ter": 0.85, "pe": None, "div_yield": 2.50, "geo": {"Defensive": 1.0}, "currency": "Сырьё (USD)",
     },
-    # Крипто
     "IBIT": {
         "name": "iShares Bitcoin Trust", "broad": False, "proxy": "QQQ",
         "sectors": {"Crypto": 1.0}, "holdings": {},
@@ -333,7 +339,6 @@ KNOWN_ETFS = {
     },
 }
 
-# (Название, Сектор, Кап-ция $B, Ориентир P/E, Ориентир Див. %, Регион) — быстрый фолбэк
 KNOWN_STOCKS = {
     "AAPL": ("Apple Inc.", "Technology", 3400.0, 35.0, 0.45, "US"),
     "MSFT": ("Microsoft Corp.", "Technology", 3100.0, 33.0, 0.75, "US"),
@@ -496,52 +501,52 @@ def _classify_unknown_etf(name: str, base_currency: str) -> dict:
         return {
             "broad": False, "defensive": True, "sectors": {"Gold / Commodities": 1.0},
             "tech_weight": 0.0, "proxy": "GC=F", "geo": {"Defensive": 1.0}, "currency": f"Серебро ({base_currency})",
-            "pe": None,
+            "pe": None, "style": None,
         }
     if "GOLD" in u:
         return {
             "broad": False, "defensive": True, "sectors": {"Gold / Commodities": 1.0},
             "tech_weight": 0.0, "proxy": "GC=F", "geo": {"Defensive": 1.0}, "currency": f"Золото ({base_currency})",
-            "pe": None,
+            "pe": None, "style": None,
         }
     if any(k in u for k in ("PLATINUM", "PALLADIUM", "PRECIOUS", "COMMODIT", "OIL", "CRUDE", "URANIUM", "COPPER", "METAL")):
         return {
             "broad": False, "defensive": True, "sectors": {"Gold / Commodities": 1.0},
             "tech_weight": 0.0, "proxy": "XLE", "geo": {"Defensive": 1.0}, "currency": f"Сырьё ({base_currency})",
-            "pe": None,
+            "pe": None, "style": None,
         }
     if any(k in u for k in ("BITCOIN", "ETHEREUM", "CRYPTO", "SOLANA", "BTC", "ETH")):
         return {
             "broad": False, "defensive": False, "sectors": {"Crypto": 1.0},
             "tech_weight": 0.0, "proxy": "QQQ", "geo": {"Defensive": 1.0}, "currency": f"Крипто ({base_currency})",
-            "pe": None,
+            "pe": None, "style": None,
         }
     if any(k in u for k in ("TREASURY", "BOND", "FIXED INCOME", "AGGREGATE", "T-BILL", "CORPORATE DEBT", "TIPS")):
         return {
             "broad": False, "defensive": True, "sectors": {"Bonds": 1.0},
             "tech_weight": 0.0, "proxy": "VFITX", "geo": {"US": 1.0}, "currency": f"Облигации ({base_currency})",
-            "pe": None,
+            "pe": None, "style": None,
         }
     if any(k in u for k in ("WORLD", "GLOBAL", "ALL-WORLD", "ACWI")):
         return {
             "broad": True, "defensive": False, "sectors": WORLD_SECTORS,
             "tech_weight": WORLD_SECTORS.get("Technology", 0.25), "proxy": "SPY",
             "geo": {"US": 0.63, "Developed": 0.27, "EM": 0.10}, "currency": f"Мультивалюта (листинг {base_currency})",
-            "pe": 21.0,
+            "pe": 21.0, "style": "WORLD",
         }
     if any(k in u for k in ("EMERGING", "CHINA", "INDIA", "BRAZIL")):
         return {
             "broad": True, "defensive": False, "sectors": WORLD_SECTORS,
             "tech_weight": 0.20, "proxy": "SPY",
             "geo": {"EM": 1.0}, "currency": f"Мультивалюта (листинг {base_currency})",
-            "pe": 14.0,
+            "pe": 14.0, "style": "INTL",
         }
     if any(k in u for k in ("EX-US", "EAFE", "DEVELOPED", "EUROPE", "JAPAN", "INTERNATIONAL")):
         return {
             "broad": True, "defensive": False, "sectors": WORLD_SECTORS,
             "tech_weight": 0.18, "proxy": "SPY",
             "geo": {"Developed": 1.0}, "currency": f"Мультивалюта (листинг {base_currency})",
-            "pe": 16.0,
+            "pe": 16.0, "style": "INTL",
         }
 
     broad = any(k in u for k in ("S&P", "TOTAL", "RUSSELL", "DOW"))
@@ -550,7 +555,7 @@ def _classify_unknown_etf(name: str, base_currency: str) -> dict:
         "broad": broad, "defensive": False, "sectors": sectors,
         "tech_weight": sectors.get("Technology", 0.25), "proxy": "SPY",
         "geo": {"US": 1.0}, "currency": base_currency,
-        "pe": 25.0 if broad else 22.0,
+        "pe": 25.0 if broad else 22.0, "style": "SP500" if broad else None,
     }
 
 
@@ -696,7 +701,6 @@ def get_asset_meta(ticker: str) -> dict:
     """Определяет тип бумаги, капитализацию, сквозные сектора, P/E, дивдоходность, TER и географию."""
     t = ticker.upper()
 
-    # 1. Виртуальный кэш (0% и денежный рынок ~4%)
     if t in VIRTUAL_CASH:
         vc = VIRTUAL_CASH[t]
         return {
@@ -712,6 +716,7 @@ def get_asset_meta(ticker: str) -> dict:
             "sector_en": "Cash",
             "sectors": {"Cash": 1.0},
             "holdings": {},
+            "style": None,
             "tech_weight": 0.0,
             "proxy": t,
             "ter": 0.0,
@@ -721,7 +726,6 @@ def get_asset_meta(ticker: str) -> dict:
             "currency": vc["currency"],
         }
 
-    # 2. Известные ETF
     if t in KNOWN_ETFS:
         info = KNOWN_ETFS[t]
         sectors = info["sectors"]
@@ -738,6 +742,7 @@ def get_asset_meta(ticker: str) -> dict:
             "sector_en": "ETF",
             "sectors": sectors,
             "holdings": info.get("holdings", {}),
+            "style": info.get("style"),
             "tech_weight": sectors.get("Technology", 0.0),
             "proxy": info["proxy"],
             "ter": info.get("ter", 0.15),
@@ -747,7 +752,6 @@ def get_asset_meta(ticker: str) -> dict:
             "currency": info.get("currency", "USD"),
         }
 
-    # 3. Проверка 7-дневного кэша (включая KNOWN_STOCKS для свежего P/E, дивов и капитализации)
     cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d")
     stale_meta = None
 
@@ -773,7 +777,6 @@ def get_asset_meta(ticker: str) -> dict:
         if is_valid:
             stale_meta = parsed_meta
 
-    # 4. Известные акции: обновляем фундаментал с Yahoo (если доступен), иначе фолбэк из словаря
     if t in KNOWN_STOCKS:
         name, sector_en, mcap_b, pe_v, div_v, geo_code = KNOWN_STOCKS[t]
         try:
@@ -801,6 +804,7 @@ def get_asset_meta(ticker: str) -> dict:
             "sector_en": sector_en,
             "sectors": {sector_en: 1.0},
             "holdings": {},
+            "style": None,
             "tech_weight": 1.0 if sector_en == "Technology" else 0.0,
             "proxy": SECTOR_PROXIES.get(sector_en, "SPY"),
             "ter": 0.0,
@@ -822,7 +826,6 @@ def get_asset_meta(ticker: str) -> dict:
             )
         return meta
 
-    # 5. Незнакомый тикер
     info = {}
     try:
         info = yf.Ticker(t).info or {}
@@ -859,6 +862,7 @@ def get_asset_meta(ticker: str) -> dict:
             ter_val = 0.25
 
     base_curr = str(info.get("currency") or "USD").upper()
+    style_key = None
 
     if is_etf:
         etf_cls = _classify_unknown_etf(name, base_curr)
@@ -869,6 +873,7 @@ def get_asset_meta(ticker: str) -> dict:
         proxy = etf_cls["proxy"]
         geo_map = etf_cls["geo"]
         currency_lbl = etf_cls["currency"]
+        style_key = etf_cls.get("style")
         if defensive or "Crypto" in sectors:
             pe_val = None
         elif pe_val is None:
@@ -896,6 +901,7 @@ def get_asset_meta(ticker: str) -> dict:
         "sector_en": sector_en,
         "sectors": sectors,
         "holdings": {},
+        "style": style_key,
         "tech_weight": tech_weight,
         "proxy": proxy,
         "ter": ter_val,
@@ -1081,7 +1087,6 @@ def calc_correlation_pairs(
     corr_df = asset_rets[tickers].corr().fillna(0.0)
     corr_mat = corr_df.values.copy()
 
-    # Для кэша (нулевая дисперсия): диагональ = 1.0, кэш-к-кэшу = 1.0, кэш-к-рисковым = 0.0
     for i, t_i in enumerate(tickers):
         corr_mat[i, i] = 1.0
         if metas[t_i].get("is_cash"):
@@ -1228,6 +1233,367 @@ def calc_composition_xray(
         "fee_drag_10y_10k": fee_drag_10y_10k,
         "geography": geography,
         "currencies": currencies,
+    }
+
+
+def calc_style_box(tickers: list[str], weights: np.ndarray, metas: dict[str, dict]) -> dict:
+    """Строит матрицу стилей 3×3 (Размер бизнеса × Стоимость/Баланс/Рост) для акционной части портфеля."""
+    cells = {
+        "large_value": 0.0, "large_blend": 0.0, "large_growth": 0.0,
+        "mid_value": 0.0, "mid_blend": 0.0, "mid_growth": 0.0,
+        "small_value": 0.0, "small_blend": 0.0, "small_growth": 0.0,
+    }
+    equity_pct = 0.0
+    non_equity_pct = 0.0
+
+    for i, t in enumerate(tickers):
+        w_pct = float(weights[i] * 100.0)
+        m = metas[t]
+        sectors = m.get("sectors") or {}
+        if m.get("is_cash") or m.get("defensive") or "Bonds" in sectors or "Gold / Commodities" in sectors or "Crypto" in sectors:
+            non_equity_pct += w_pct
+            continue
+
+        equity_pct += w_pct
+        style_key = m.get("style")
+        if m.get("is_etf") and style_key in ETF_STYLE_MAP:
+            for k, share in ETF_STYLE_MAP[style_key].items():
+                cells[k] += w_pct * share
+            continue
+
+        # Размер бизнеса по капитализации (для незнакомого ETF — large)
+        mcap = float(m.get("market_cap_b") or 0.0)
+        if m.get("is_etf") or mcap == 0.0 or mcap >= 50.0:
+            sz = "large"
+        elif mcap >= 5.0:
+            sz = "mid"
+        else:
+            sz = "small"
+
+        # Стиль по P/E
+        pe = m.get("pe")
+        if pe is None:
+            st = "growth" if m.get("sector_en") in ("Technology", "Communication Services", "Healthcare") else "blend"
+        elif pe < 18.0:
+            st = "value"
+        elif pe <= 28.0:
+            st = "blend"
+        else:
+            st = "growth"
+
+        cells[f"{sz}_{st}"] += w_pct
+
+    rounded = {k: round(v, 1) for k, v in cells.items()}
+    val_total = round(rounded["large_value"] + rounded["mid_value"] + rounded["small_value"], 1)
+    bld_total = round(rounded["large_blend"] + rounded["mid_blend"] + rounded["small_blend"], 1)
+    grw_total = round(rounded["large_growth"] + rounded["mid_growth"] + rounded["small_growth"], 1)
+    lrg_total = round(rounded["large_value"] + rounded["large_blend"] + rounded["large_growth"], 1)
+    mid_total = round(rounded["mid_value"] + rounded["mid_blend"] + rounded["mid_growth"], 1)
+    sml_total = round(rounded["small_value"] + rounded["small_blend"] + rounded["small_growth"], 1)
+
+    if equity_pct < 5.0:
+        dominant = "Вне акций (защита / кэш)"
+    else:
+        top_key = max(rounded, key=lambda k: rounded[k])
+        lbl_map = {
+            "large_value": "Крупный бизнес · Стоимость",
+            "large_blend": "Крупный бизнес · Баланс",
+            "large_growth": "Крупный бизнес · Рост",
+            "mid_value": "Средний бизнес · Стоимость",
+            "mid_blend": "Средний бизнес · Баланс",
+            "mid_growth": "Средний бизнес · Рост",
+            "small_value": "Малый бизнес · Стоимость",
+            "small_blend": "Малый бизнес · Баланс",
+            "small_growth": "Малый бизнес · Рост",
+        }
+        dominant = lbl_map.get(top_key, "Смешанный стиль")
+
+    return {
+        "cells": rounded,
+        "equity_pct": round(equity_pct, 1),
+        "non_equity_pct": round(non_equity_pct, 1),
+        "style_totals": {"value": val_total, "blend": bld_total, "growth": grw_total},
+        "size_totals": {"large": lrg_total, "mid": mid_total, "small": sml_total},
+        "dominant": dominant,
+    }
+
+
+def calc_health_passport(
+    metrics: dict,
+    composition: dict,
+    sectors_breakdown: dict,
+    positions_table: list[dict],
+    corr_info: dict,
+    broad_etf_weight: float,
+    defensive_and_cash_weight: float,
+) -> dict:
+    """Считает Паспорт здоровья портфеля: 5 осей радара (0–100), общий балл и архетип."""
+    sharpe = float(metrics["sharpe"])
+    bench_sharpe = float(metrics["bench_sharpe"])
+    mdd_abs = abs(float(metrics["max_drawdown_pct"]))
+    es_abs = abs(float(metrics["expected_shortfall_95_pct"]))
+    ter = float(composition["ter_pct"])
+    cash_pct = float(composition["cash_weight_pct"])
+
+    # 1. Эффективность (КПД)
+    eff_base = np.clip(45.0 + sharpe * 40.0, 10.0, 95.0)
+    eff_bonus = np.clip((sharpe - bench_sharpe) * 18.0, -15.0, 15.0)
+    score_eff = int(round(float(np.clip(eff_base + eff_bonus, 10.0, 100.0))))
+
+    # 2. Диверсификация
+    actual_n = max(1, int(corr_info["actual_n"]))
+    eff_n = float(corr_info["effective_n"])
+    top_sec = max(sectors_breakdown.values()) if sectors_breakdown else 100.0
+    top_hold = composition["top_holdings"][0]["total_pct"] if composition.get("top_holdings") else 0.0
+
+    div_eff_part = np.clip((eff_n / 4.0) * 55.0, 10.0, 55.0)
+    div_sec_part = np.clip((1.0 - max(0.0, top_sec - 25.0) / 75.0) * 25.0, 0.0, 25.0)
+    div_hold_part = np.clip((1.0 - max(0.0, top_hold - 12.0) / 50.0) * 20.0, 0.0, 20.0)
+    if broad_etf_weight >= 50.0:
+        div_hold_part = max(div_hold_part, 16.0)
+    score_div = int(round(float(np.clip(div_eff_part + div_sec_part + div_hold_part, 12.0, 100.0))))
+
+    # 3. Стрессоустойчивость
+    mdd_score = np.clip(100.0 - max(0.0, mdd_abs - 8.0) * 1.65, 10.0, 100.0)
+    es_score = np.clip(100.0 - max(0.0, es_abs - 4.0) * 3.2, 10.0, 100.0)
+    buf_bonus = np.clip(defensive_and_cash_weight * 0.25, 0.0, 12.0)
+    score_res = int(round(float(np.clip(0.55 * mdd_score + 0.45 * es_score + buf_bonus, 12.0, 100.0))))
+
+    # 4. Контроль риска (равномерность распределения риска между позициями)
+    if cash_pct >= 99.5:
+        score_ctrl = 95
+    else:
+        max_rc = max((float(p["risk_contrib_pct"]) for p in positions_table), default=100.0)
+        max_gap = max(
+            (float(p["risk_contrib_pct"]) - float(p["weight_pct"]) for p in positions_table if not p.get("is_cash")),
+            default=0.0,
+        )
+        ctrl_base = np.clip(100.0 - max(0.0, max_rc - 30.0) * 1.15, 15.0, 96.0)
+        ctrl_pen = np.clip(max(0.0, max_gap - 10.0) * 1.2, 0.0, 30.0)
+        if actual_n == 1 and broad_etf_weight >= 90.0:
+            ctrl_base = 82.0
+            ctrl_pen = 0.0
+        score_ctrl = int(round(float(np.clip(ctrl_base - ctrl_pen, 15.0, 98.0))))
+
+    # 5. Низкие издержки (TER)
+    score_cost = int(round(float(np.clip(100.0 - ter * 110.0, 20.0, 100.0))))
+
+    total_score = int(round(
+        0.25 * score_eff
+        + 0.23 * score_div
+        + 0.22 * score_res
+        + 0.20 * score_ctrl
+        + 0.10 * score_cost
+    ))
+
+    # Архетип портфеля
+    beta = float(metrics["beta"])
+    tech_pct = float(metrics["effective_tech_pct"])
+    if cash_pct >= 70.0:
+        archetype = "Денежный резерв"
+        subtitle = "Капитал в ожидании: минимальный риск, но доходность ограничена ставкой кэша."
+    elif beta <= 0.75 and defensive_and_cash_weight >= 25.0:
+        archetype = "Защитная крепость"
+        subtitle = "Мягкие просадки и высокая устойчивость к рыночным штормам."
+    elif broad_etf_weight >= 65.0 and beta <= 1.10:
+        archetype = "Индексное ядро"
+        subtitle = "Широкая диверсификация, низкие комиссии и движение в ритме рынка."
+    elif beta >= 1.25 or tech_pct >= 48.0:
+        archetype = "Агрессивный драйвер"
+        subtitle = "Высокий потенциал роста, но глубокие просадки при коррекциях."
+    elif score_ctrl < 52 or top_hold >= 25.0:
+        archetype = "Концентрированная ставка"
+        subtitle = "Результат портфеля сильно зависит от 1–2 ключевых компаний."
+    else:
+        archetype = "Сбалансированный рост"
+        subtitle = "Умеренное сочетание потенциала роста и контроля просадок."
+
+    return {
+        "score": total_score,
+        "archetype": archetype,
+        "subtitle": subtitle,
+        "axes": [
+            {"key": "efficiency", "label": "КПД", "full": "Эффективность (Sharpe)", "val": score_eff},
+            {"key": "diversification", "label": "Диверсиф.", "full": "Диверсификация", "val": score_div},
+            {"key": "resilience", "label": "Стойкость", "full": "Стрессоустойчивость", "val": score_res},
+            {"key": "risk_control", "label": "Контроль", "full": "Контроль риска", "val": score_ctrl},
+            {"key": "costs", "label": "Комиссии", "full": "Низкие издержки (TER)", "val": score_cost},
+        ],
+    }
+
+
+def _project_box_simplex(v: np.ndarray, lb: np.ndarray, ub: np.ndarray, total: float) -> np.ndarray:
+    """Точная проекция вектора v на множество {w: lb <= w <= ub, sum(w) == total} методом бисекции."""
+    lo = float(np.min(v - ub)) - 1.0
+    hi = float(np.max(v - lb)) + 1.0
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        s = float(np.sum(np.clip(v - mid, lb, ub)))
+        if s > total:
+            lo = mid
+        else:
+            hi = mid
+    return np.clip(v - 0.5 * (lo + hi), lb, ub)
+
+
+def calc_max_sharpe_optimization(
+    asset_rets: pd.DataFrame,
+    tickers: list[str],
+    weights: np.ndarray,
+    metas: dict[str, dict],
+    risk_free_rate: float = 0.04,
+    stock_cap: float = 0.30,
+    etf_cap: float = 0.65,
+) -> dict | None:
+    """
+    Автооптимизатор весов по Max Sharpe Ratio:
+    - фиксирует долю кэша пользователя (CASH_USD, CASH_MMF);
+    - ограничивает максимум на 1 отдельную акцию до 30% (с авто-ослаблением, если акций < 4).
+    """
+    risky_idx = [i for i, t in enumerate(tickers) if not metas[t].get("is_cash")]
+    cash_idx = [i for i, t in enumerate(tickers) if metas[t].get("is_cash")]
+
+    if len(risky_idx) < 2:
+        return None
+
+    cash_share = float(sum(weights[i] for i in cash_idx))
+    risky_budget = 1.0 - cash_share
+    if risky_budget <= 0.02:
+        return None
+
+    k = len(risky_idx)
+    lb = np.full(k, min(0.04, (risky_budget / k) * 0.4), dtype=float)
+    raw_ub = np.array(
+        [etf_cap if metas[tickers[i]]["is_etf"] else stock_cap for i in risky_idx],
+        dtype=float,
+    )
+    ub = np.minimum(raw_ub, risky_budget)
+    cap_relaxed = False
+
+    if float(np.sum(ub)) < risky_budget - 1e-6:
+        # Если, например, в портфеле 2–3 отдельные акции (3 × 30% = 90% < 100%), пропорционально расширяем потолок
+        scale = risky_budget / float(np.sum(ub))
+        ub = np.minimum(ub * scale + 0.02, risky_budget)
+        cap_relaxed = True
+
+    ub = np.maximum(ub, lb + 1e-4)
+
+    n_days = len(asset_rets)
+    # Среднегодовая доходность и ковариационная матрица
+    mu_all = asset_rets[tickers].mean().values * 252.0
+    cov_all = asset_rets[tickers].cov().values * 252.0
+
+    base_cash_vec = np.zeros(len(tickers), dtype=float)
+    for i in cash_idx:
+        base_cash_vec[i] = float(weights[i])
+
+    def _full_w(w_r: np.ndarray) -> np.ndarray:
+        fw = base_cash_vec.copy()
+        for pos, idx in enumerate(risky_idx):
+            fw[idx] = w_r[pos]
+        return fw
+
+    def _sharpe_and_grad(w_r: np.ndarray) -> tuple[float, np.ndarray]:
+        fw = _full_w(w_r)
+        ret = float(fw @ mu_all)
+        var = float(fw @ cov_all @ fw)
+        vol = math.sqrt(max(var, 1e-10))
+        excess = ret - risk_free_rate
+        sr = excess / vol
+        grad_full = (mu_all / vol) - (excess / (vol ** 3)) * (cov_all @ fw)
+        return sr, grad_full[risky_idx]
+
+    # Несколько стартовых точек: текущие веса, равные веса + 300 случайных допустимых точек
+    rng = np.random.default_rng(42)
+    starts = [
+        _project_box_simplex(np.array([weights[i] for i in risky_idx], dtype=float), lb, ub, risky_budget),
+        _project_box_simplex(np.full(k, risky_budget / k, dtype=float), lb, ub, risky_budget),
+    ]
+    best_rand_w = starts[0]
+    best_rand_sr = -1e9
+    for _ in range(300):
+        cand = rng.dirichlet(np.ones(k)) * risky_budget
+        cand = _project_box_simplex(cand, lb, ub, risky_budget)
+        sr, _ = _sharpe_and_grad(cand)
+        if sr > best_rand_sr:
+            best_rand_sr = sr
+            best_rand_w = cand
+    starts.append(best_rand_w)
+
+    best_w_r = starts[0]
+    best_sr = -1e9
+
+    for w0 in starts:
+        w = w0.copy()
+        sr, g = _sharpe_and_grad(w)
+        step = 0.25
+        for _ in range(140):
+            improved = False
+            cur_step = step
+            for _ in range(12):
+                w_new = _project_box_simplex(w + cur_step * g, lb, ub, risky_budget)
+                sr_new, g_new = _sharpe_and_grad(w_new)
+                if sr_new > sr + 1e-7:
+                    w, sr, g = w_new, sr_new, g_new
+                    step = min(0.5, cur_step * 1.25)
+                    improved = True
+                    break
+                cur_step *= 0.5
+            if not improved:
+                break
+        if sr > best_sr:
+            best_sr = sr
+            best_w_r = w
+
+    opt_weights = _full_w(best_w_r)
+
+    # Округляем до 0.1% с сохранением суммы 100.0% и фиксированного кэша
+    pct_arr = np.round(opt_weights * 100.0, 1)
+    for i in cash_idx:
+        pct_arr[i] = round(float(weights[i] * 100.0), 1)
+    residual = round(100.0 - float(np.sum(pct_arr)), 1)
+    if abs(residual) >= 0.05:
+        largest_risky = max(risky_idx, key=lambda idx: pct_arr[idx])
+        pct_arr[largest_risky] = round(max(0.1, pct_arr[largest_risky] + residual), 1)
+
+    opt_w_clean = pct_arr / 100.0
+    opt_port_ret = pd.Series(asset_rets[tickers].values @ opt_w_clean, index=asset_rets.index)
+    opt_cagr = float((1 + opt_port_ret).prod() ** (252 / n_days) - 1)
+    opt_vol = float(opt_port_ret.std() * np.sqrt(252))
+    opt_sharpe = float((opt_cagr - risk_free_rate) / opt_vol) if opt_vol > 1e-6 else 0.0
+    opt_mdd = max_drawdown(opt_port_ret)
+
+    cur_port_ret = pd.Series(asset_rets[tickers].values @ weights, index=asset_rets.index)
+    cur_cagr = float((1 + cur_port_ret).prod() ** (252 / n_days) - 1)
+    cur_vol = float(cur_port_ret.std() * np.sqrt(252))
+    cur_sharpe = float((cur_cagr - risk_free_rate) / cur_vol) if cur_vol > 1e-6 else 0.0
+
+    weights_diff = []
+    for i, t in enumerate(tickers):
+        old_p = round(float(weights[i] * 100.0), 1)
+        new_p = round(float(pct_arr[i]), 1)
+        weights_diff.append({
+            "ticker": t,
+            "name": metas[t]["name"],
+            "old_pct": old_p,
+            "new_pct": new_p,
+            "delta_pct": round(new_p - old_p, 1),
+            "fixed_cash": bool(metas[t].get("is_cash")),
+        })
+    weights_diff.sort(key=lambda x: x["new_pct"], reverse=True)
+
+    return {
+        "available": True,
+        "already_optimal": (opt_sharpe - cur_sharpe) < 0.02,
+        "cash_locked_pct": round(cash_share * 100.0, 1),
+        "stock_cap_pct": int(round(stock_cap * 100)),
+        "cap_relaxed": cap_relaxed,
+        "current_sharpe": round(cur_sharpe, 2),
+        "opt_sharpe": round(opt_sharpe, 2),
+        "opt_cagr_pct": round(opt_cagr * 100.0, 1),
+        "opt_vol_pct": round(opt_vol * 100.0, 1),
+        "opt_mdd_pct": round(opt_mdd * 100.0, 1),
+        "weights": weights_diff,
     }
 
 
@@ -1514,7 +1880,6 @@ def _analyze_portfolio_core(
     if missing:
         raise ValueError(f"Не найдены данные по тикерам: {', '.join(missing)}")
 
-    # Определяем фактическое окно (до 5 лет) и проверяем, не обрезала ли историю молодая бумага
     target_start = prices_full.index.max() - pd.DateOffset(years=5)
     cols_needed = list(dict.fromkeys(real_tickers + [bench_ticker]))
     recent_market = prices_full.loc[prices_full.index >= target_start, cols_needed].ffill().dropna()
@@ -1655,8 +2020,8 @@ def _analyze_portfolio_core(
     effective_tech_pct = round(direct_tech_pct + etf_tech_pct, 1)
 
     composition = calc_composition_xray(tickers, weights, metas, port_cagr, bench_pe=bench_info["pe"])
+    style_box = calc_style_box(tickers, weights, metas)
 
-    # Только широкие индексные фонды АКЦИЙ (исключаем золото, облигации и кэш)
     broad_etf_weight = float(
         sum(
             weights[i]
@@ -1742,7 +2107,6 @@ def _analyze_portfolio_core(
             f"Такой перекос в сторону традиционной экономики, защитных активов или кэша смягчает падения техгигантов, но может отставать на бычьем рынке."
         )
 
-    # Исторические кризисы (с учётом профильных прокси для золота/облигаций и кэша)
     crisis_results = []
     for c in CRISES:
         window = prices_full.loc[c["start"]:c["end"]]
@@ -1866,6 +2230,26 @@ def _analyze_portfolio_core(
         "period_end": recent_prices.index[-1].strftime("%m.%Y"),
     }
 
+    health_passport = calc_health_passport(
+        metrics_dict,
+        composition,
+        sectors_breakdown,
+        positions_table,
+        corr_info,
+        broad_etf_weight,
+        defensive_and_cash_weight,
+    )
+
+    optimization = calc_max_sharpe_optimization(
+        asset_rets,
+        tickers,
+        weights,
+        metas,
+        risk_free_rate=risk_free_rate,
+        stock_cap=0.30,
+        etf_cap=0.65,
+    )
+
     ai_review = _generate_portfolio_ai_review(
         positions_table, metrics_dict, composition, corr_info, recovery_stats, bench_info
     )
@@ -1877,6 +2261,9 @@ def _analyze_portfolio_core(
             "short": bench_info["short"],
         },
         "metrics": metrics_dict,
+        "health_passport": health_passport,
+        "style_box": style_box,
+        "optimization": optimization,
         "chart": chart_data,
         "drawdown_chart": drawdown_data,
         "annual_returns": annual_returns,

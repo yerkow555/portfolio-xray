@@ -165,7 +165,6 @@
     .drop-name { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
     .drop-exch { font-size: 11px; color: var(--cyan); background: rgba(56, 189, 248, 0.12); padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
 
-    /* Быстрые кнопки добавления кэша */
     .cash-quick-row {
       display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
       margin-bottom: 11px;
@@ -214,7 +213,6 @@
     .sum-warn { color: var(--amber); font-weight: 700; }
     .btn-link { background: none; border: none; color: var(--cyan); font-size: 12.5px; font-weight: 600; cursor: pointer; }
 
-    /* Выбор бенчмарка */
     .bench-row {
       display: flex; align-items: center; justify-content: space-between;
       gap: 8px; margin-bottom: 12px;
@@ -273,15 +271,52 @@
     .tab-panel.active { display: block; }
 
     .compare-actions { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .action-btns-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     .btn-pin {
       width: 100%; background: var(--surface-2); border: 1px dashed var(--border-strong);
-      color: var(--cyan); border-radius: 12px; padding: 9px 12px;
-      font-size: 12.5px; font-weight: 700; cursor: pointer;
+      color: var(--cyan); border-radius: 12px; padding: 9px 10px;
+      font-size: 12px; font-weight: 700; cursor: pointer; line-height: 1.25;
     }
+    .btn-opt {
+      width: 100%; background: rgba(20, 184, 166, 0.12);
+      border: 1px solid rgba(20, 184, 166, 0.42);
+      color: var(--teal); border-radius: 12px; padding: 9px 10px;
+      font-size: 12px; font-weight: 800; cursor: pointer; line-height: 1.25;
+    }
+    .btn-opt:hover { background: rgba(20, 184, 166, 0.2); }
+
     .compare-card {
       background: var(--card); border: 1px solid var(--border-strong);
       border-radius: 16px; padding: 13px 14px; margin-bottom: 12px;
     }
+    .opt-card {
+      background: var(--card); border: 1px solid rgba(20, 184, 166, 0.45);
+      border-radius: 16px; padding: 14px; margin-bottom: 12px;
+    }
+    .opt-metrics {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      margin: 10px 0;
+    }
+    .opt-mcell {
+      background: var(--input); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 6px; text-align: center;
+    }
+    .opt-mk { font-size: 10px; color: var(--muted); }
+    .opt-mv { font-size: 13px; font-weight: 800; margin-top: 2px; }
+    .opt-wrow {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; gap: 8px;
+    }
+    .opt-wrow:last-child { border-bottom: none; }
+    .opt-note {
+      font-size: 11px; color: var(--muted); margin: 9px 0 11px; line-height: 1.4;
+    }
+    .btn-apply-opt {
+      width: 100%; background: linear-gradient(120deg, #14b8a6, #0ea5e9);
+      border: none; border-radius: 11px; padding: 10px 14px;
+      color: #03151a; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+
     .cmp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
     .cmp-title { font-size: 12px; font-weight: 800; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.4px; }
     .cmp-sub { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
@@ -290,6 +325,68 @@
     .cmp-k { font-size: 10.5px; color: var(--muted); }
     .cmp-v { font-size: 13px; font-weight: 700; margin-top: 2px; }
     .cmp-d { font-size: 11px; font-weight: 700; margin-top: 1px; }
+
+    /* Паспорт здоровья + Радар */
+    .health-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; margin-bottom: 12px;
+    }
+    .health-top {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 10px; margin-bottom: 8px;
+    }
+    .health-arch { font-size: 15.5px; font-weight: 800; line-height: 1.2; }
+    .health-sub { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+    .health-score-badge {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-width: 62px; padding: 6px 10px; border-radius: 12px;
+      background: rgba(56, 189, 248, 0.13); border: 1px solid var(--border-strong);
+      flex-shrink: 0;
+    }
+    .hs-num { font-size: 20px; font-weight: 900; line-height: 1; color: var(--cyan); }
+    .hs-max { font-size: 10px; color: var(--muted); margin-top: 2px; font-weight: 700; }
+    .radar-wrap { width: 100%; max-width: 280px; margin: 4px auto 6px; }
+    .radar-wrap svg { width: 100%; height: auto; display: block; }
+    .health-axes-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+      padding-top: 8px; border-top: 1px solid var(--border);
+    }
+    .h-axis-chip {
+      background: var(--input); border: 1px solid var(--border);
+      border-radius: 9px; padding: 5px 3px; text-align: center;
+    }
+    .ha-lbl { font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ha-val { font-size: 12.5px; font-weight: 800; margin-top: 1px; }
+
+    /* Style Box 3x3 */
+    .sb-head-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; gap: 8px; font-size: 12px;
+    }
+    .sb-dom { font-weight: 800; color: var(--cyan); }
+    .sb-grid {
+      display: grid; grid-template-columns: 58px repeat(3, 1fr);
+      gap: 5px; align-items: center;
+    }
+    .sb-col-hdr {
+      text-align: center; font-size: 10.5px; font-weight: 700;
+      color: var(--muted); padding-bottom: 2px;
+    }
+    .sb-row-hdr {
+      font-size: 10.5px; font-weight: 700; color: var(--muted);
+      text-align: right; padding-right: 4px;
+    }
+    .sb-cell {
+      height: 44px; border-radius: 9px; border: 1px solid var(--border);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 12.5px; font-weight: 800; transition: background 0.2s;
+    }
+    .sb-cell.empty { color: var(--muted); font-weight: 600; opacity: 0.55; }
+    .sb-foot {
+      margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+      font-size: 11.5px; color: var(--muted);
+    }
 
     .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
     .chart-head-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -641,8 +738,13 @@
             <button type="button" class="bench-btn" data-bench="QQQ" onclick="setBenchmark('QQQ', true)">Nasdaq</button>
           </div>
         </div>
-        <button id="pinBtn" class="btn-pin" onclick="pinBaseline()">📌 Зафиксировать как «Было» (режим «Что если?»)</button>
+        <div class="action-btns-grid">
+          <button id="pinBtn" class="btn-pin" onclick="pinBaseline()">📌 Зафиксировать «Было»</button>
+          <button id="optToggleBtn" class="btn-opt" onclick="toggleOptBox()" style="display:none;">⚡ Max Sharpe</button>
+        </div>
       </div>
+
+      <div id="optBox" class="opt-card" style="display:none;"></div>
       <div id="compareBox" class="compare-card" style="display:none;"></div>
 
       <div class="tabs-bar">
@@ -664,6 +766,24 @@
             <span id="shCagr">5л CAGR: —</span>
             <span id="shAlpha">Альфа: —</span>
           </div>
+        </div>
+
+        <div id="healthCard" class="health-card" style="display:none;">
+          <div class="section-head" style="margin:0 0 8px;">
+            <div class="section-label">Паспорт здоровья <button class="help-dot" onclick="openGuide('health')">?</button></div>
+          </div>
+          <div class="health-top">
+            <div>
+              <div id="healthArch" class="health-arch">—</div>
+              <div id="healthSub" class="health-sub">—</div>
+            </div>
+            <div class="health-score-badge">
+              <div id="healthScore" class="hs-num">—</div>
+              <div class="hs-max">из 100</div>
+            </div>
+          </div>
+          <div id="radarWrap" class="radar-wrap"></div>
+          <div id="healthAxesGrid" class="health-axes-grid"></div>
         </div>
 
         <div id="chartCard" class="chart-card" style="display:none;">
@@ -744,6 +864,11 @@
           <div class="stat-row"><span class="stat-k">Пассивный доход (на $10 000)</span><span id="compDivIncome" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Комиссия портфеля (TER)</span><span id="compTer" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Потери на комиссиях за 10 лет (на $10k)</span><span id="compFeeDrag" class="stat-v c-amber">—</span></div>
+        </div>
+
+        <div id="styleBoxSection" style="display:none;">
+          <div class="section-head"><div class="section-label">Матрица стилей (Style Box 3×3)</div><button class="help-dot" onclick="openGuide('stylebox')">?</button></div>
+          <div class="card" id="styleBoxCard"></div>
         </div>
 
         <div id="holdingsSection" style="display:none;">
@@ -848,6 +973,9 @@
     };
 
     const GUIDE_ITEMS = [
+      { id: "health", title: "Паспорт здоровья и Радар (5 осей)", text: "Сводит ключевые характеристики портфеля в понятный индекс от 0 до 100 по 5 осям: КПД (Sharpe), Диверсификация, Стрессоустойчивость (просадки), Контроль риска (нет ли перекоса в 1 бумагу) и Низкие комиссии (TER).", ex: "Если на радаре заметно просела одна ось — например, «Контроль» — значит, одна-две бумаги забирают непропорционально много риска." },
+      { id: "stylebox", title: "Матрица стилей (Style Box 3×3)", text: "Показывает, какие именно акции лежат внутри портфеля (с учётом сквозной начинки ETF): по размеру бизнеса (Крупный ≥$50 млрд, Средний $5–50 млрд, Малый <$5 млрд) и по оценке (Стоимость P/E <18, Баланс 18–28, Рост >28).", ex: "Если 80% портфеля сидит в правом верхнем углу («Крупный · Рост»), портфель сильно чувствителен к росту ставок и коррекции техгигантов." },
+      { id: "optimize", title: "Автооптимизатор Max Sharpe", text: "Математически подбирает доли ваших текущих бумаг так, чтобы максимизировать соотношение доходности к риску (Sharpe Ratio). Доля вашего кэша при этом фиксируется, а на одну отдельную акцию стоит ограничитель до 30% (чтобы не получить перекос в одну компанию).", ex: "Расчёт строится на исторических данных и предназначен для стресс-теста «Было → Стало», а не как индивидуальная рекомендация." },
       { id: "cash", title: "Кэш 0% vs Денежный рынок ~4%", text: "В портфель можно добавить долю свободных денег в процентах двумя способами: «Кэш USD (0%)» — деньги, просто лежащие на брокерском счёте без процента, и «Денежный рынок (~4%)» — короткие казначейские векселя / фонды денежного рынка (аналог SGOV/T-Bills).", ex: "Оба варианта имеют нулевую волатильность и 0% вклада в риск, смягчая просадки, но денежный рынок добавляет ~4% годовых в доходность и пассивный поток." },
       { id: "benchmark", title: "Эталон сравнения (S&P 500 / Мир VT / Nasdaq)", text: "Вы можете сравнивать свой портфель с тем рынком, который соответствует вашей стратегии. Все эталоны считаются в полной доходности (Total Return, с учётом реинвестирования дивидендов).", ex: "Для глобального портфеля честнее сравниваться с «Мир (VT)», для тех-портфеля — с «Nasdaq 100», для классики США — с «S&P 500 (SPY)»." },
       { id: "beta", title: "Бета (Beta) — «нервозность» к эталону", text: "Показывает, насколько сильно ваш портфель реагирует на движения выбранного эталона. У самого эталона бета равна 1.0.", ex: "Пример: Бета 1.30 значит, что при падении эталона на 10% портфель в среднем просядет на ~13%." },
@@ -980,6 +1108,7 @@
     let lastResult = null;
     let lastPortfolioLabel = "";
     let baseline = null;
+    let optBoxOpen = false;
     let dcaCurrency = "USD";
 
     const saveStateEl = document.getElementById("saveState");
@@ -1199,6 +1328,224 @@
           </div>
         </div>
       `).join("");
+    }
+
+    /* === ПАСПОРТ ЗДОРОВЬЯ (SVG-РАДАР) === */
+    function renderHealthPassport(hp) {
+      const card = document.getElementById("healthCard");
+      if (!hp || !hp.axes || hp.axes.length !== 5) {
+        card.style.display = "none";
+        return;
+      }
+      card.style.display = "block";
+      document.getElementById("healthArch").textContent = hp.archetype || "—";
+      document.getElementById("healthSub").textContent = hp.subtitle || "";
+
+      const scoreEl = document.getElementById("healthScore");
+      scoreEl.textContent = hp.score;
+      scoreEl.className = "hs-num " + (hp.score >= 75 ? "c-green" : (hp.score >= 55 ? "c-cyan" : "c-amber"));
+
+      const W = 280, H = 205, cx = 140, cy = 108, R = 68;
+      const axes = hp.axes;
+      const n = axes.length;
+      const pt = (idx, ratio) => {
+        const ang = -Math.PI / 2 + (idx * 2 * Math.PI) / n;
+        return [cx + R * ratio * Math.cos(ang), cy + R * ratio * Math.sin(ang)];
+      };
+
+      const rings = [0.25, 0.5, 0.75, 1.0].map(r => {
+        const pts = axes.map((_, i) => pt(i, r).map(v => v.toFixed(1)).join(",")).join(" ");
+        return `<polygon points="${pts}" fill="none" stroke="currentColor" stroke-opacity="${r === 1 ? 0.2 : 0.1}" stroke-width="1" />`;
+      }).join("");
+
+      const spokes = axes.map((_, i) => {
+        const [x, y] = pt(i, 1.0);
+        return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="0.12" stroke-width="1" />`;
+      }).join("");
+
+      const dataPts = axes.map((a, i) => pt(i, Math.max(0.08, Math.min(1, a.val / 100))));
+      const polyStr = dataPts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+      const dots = dataPts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.4" fill="#38bdf8" stroke="#07090b" stroke-width="1.2" />`).join("");
+
+      const labels = axes.map((a, i) => {
+        const [lx, ly] = pt(i, 1.24);
+        let anchor = "middle";
+        if (lx < cx - 15) anchor = "end";
+        else if (lx > cx + 15) anchor = "start";
+        const dy = ly < cy - 30 ? -2 : (ly > cy + 30 ? 8 : 3);
+        return `<text x="${lx.toFixed(1)}" y="${(ly + dy).toFixed(1)}" text-anchor="${anchor}" font-size="10.5" font-weight="700" fill="#8b95a5">${esc(a.label)}</text>`;
+      }).join("");
+
+      document.getElementById("radarWrap").innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="radarFill" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34" />
+              <stop offset="100%" stop-color="#14b8a6" stop-opacity="0.22" />
+            </linearGradient>
+          </defs>
+          ${rings}
+          ${spokes}
+          <polygon points="${polyStr}" fill="url(#radarFill)" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" />
+          ${dots}
+          ${labels}
+        </svg>
+      `;
+
+      document.getElementById("healthAxesGrid").innerHTML = axes.map(a => {
+        const cls = a.val >= 75 ? "c-green" : (a.val >= 55 ? "c-cyan" : "c-amber");
+        return `
+          <div class="h-axis-chip" title="${esc(a.full)}">
+            <div class="ha-lbl">${esc(a.label)}</div>
+            <div class="ha-val ${cls}">${a.val}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /* === STYLE BOX 3x3 === */
+    function renderStyleBox(sb) {
+      const sec = document.getElementById("styleBoxSection");
+      if (!sb || !sb.cells) {
+        sec.style.display = "none";
+        return;
+      }
+      sec.style.display = "block";
+      const c = sb.cells;
+      const rows = [
+        { key: "large", lbl: "Крупн." },
+        { key: "mid", lbl: "Средн." },
+        { key: "small", lbl: "Мал." },
+      ];
+      const cols = [
+        { key: "value", lbl: "Стоимость" },
+        { key: "blend", lbl: "Баланс" },
+        { key: "growth", lbl: "Рост" },
+      ];
+
+      let gridHtml = `<div></div>` + cols.map(cl => `<div class="sb-col-hdr">${esc(cl.lbl)}</div>`).join("");
+      rows.forEach(rw => {
+        gridHtml += `<div class="sb-row-hdr">${esc(rw.lbl)}</div>`;
+        cols.forEach(cl => {
+          const val = Number(c[`${rw.key}_${cl.key}`] || 0);
+          const alpha = val > 0 ? Math.min(0.45, 0.08 + (val / 75) * 0.37) : 0;
+          const bg = val > 0 ? `rgba(56, 189, 248, ${alpha.toFixed(2)})` : "var(--input)";
+          const bdr = val >= 20 ? "var(--border-strong)" : "var(--border)";
+          gridHtml += `<div class="sb-cell ${val < 0.5 ? "empty" : ""}" style="background:${bg};border-color:${bdr};">${val >= 0.5 ? `${val}%` : "0%"}</div>`;
+        });
+      });
+
+      const st = sb.style_totals || { value: 0, blend: 0, growth: 0 };
+      document.getElementById("styleBoxCard").innerHTML = `
+        <div class="sb-head-row">
+          <span style="color:var(--muted);">Доминирует:</span>
+          <span class="sb-dom">${esc(sb.dominant)}</span>
+        </div>
+        <div class="sb-grid">${gridHtml}</div>
+        <div class="sb-foot">
+          <span>В акциях: <strong>${sb.equity_pct}%</strong>${sb.non_equity_pct >= 0.5 ? ` · Вне акций: <strong>${sb.non_equity_pct}%</strong>` : ""}</span>
+          <span>V ${st.value}% · B ${st.blend}% · G ${st.growth}%</span>
+        </div>
+      `;
+    }
+
+    /* === АВТООПТИМИЗАТОР MAX SHARPE === */
+    function toggleOptBox() {
+      if (!lastResult || !lastResult.optimization) return;
+      optBoxOpen = !optBoxOpen;
+      renderOptBox();
+    }
+
+    function renderOptBox() {
+      const box = document.getElementById("optBox");
+      const btn = document.getElementById("optToggleBtn");
+      const opt = lastResult && lastResult.optimization;
+
+      if (!opt || !opt.available) {
+        btn.style.display = "none";
+        box.style.display = "none";
+        optBoxOpen = false;
+        return;
+      }
+
+      btn.style.display = "block";
+      btn.textContent = optBoxOpen ? "⚡ Скрыть Max Sharpe" : "⚡ Max Sharpe";
+
+      if (!optBoxOpen) {
+        box.style.display = "none";
+        return;
+      }
+
+      const dSharpe = Math.round((opt.opt_sharpe - opt.current_sharpe) * 100) / 100;
+      const dSign = dSharpe > 0 ? "+" : "";
+      const notes = [];
+      if (opt.cash_locked_pct > 0) notes.push(`доля кэша (${opt.cash_locked_pct}%) зафиксирована`);
+      notes.push(opt.cap_relaxed
+        ? `лимит на акцию ослаблен из-за малого числа бумаг`
+        : `лимит до ${opt.stock_cap_pct}% на одну акцию`);
+
+      box.style.display = "block";
+      box.innerHTML = `
+        <div class="cmp-head">
+          <span class="cmp-title" style="color:var(--teal);">⚡ Оптимизация Max Sharpe <button class="help-dot" onclick="openGuide('optimize')">?</button></span>
+          <button class="btn-link" onclick="toggleOptBox()">Скрыть ×</button>
+        </div>
+        <div class="opt-metrics">
+          <div class="opt-mcell">
+            <div class="opt-mk">Sharpe</div>
+            <div class="opt-mv c-green">${opt.current_sharpe.toFixed(2)} → ${opt.opt_sharpe.toFixed(2)}</div>
+          </div>
+          <div class="opt-mcell">
+            <div class="opt-mk">CAGR (модель)</div>
+            <div class="opt-mv c-cyan">${opt.opt_cagr_pct > 0 ? "+" : ""}${opt.opt_cagr_pct}%</div>
+          </div>
+          <div class="opt-mcell">
+            <div class="opt-mk">Макс. просадка</div>
+            <div class="opt-mv c-amber">${opt.opt_mdd_pct}%</div>
+          </div>
+        </div>
+        <div>
+          ${opt.weights.map(w => {
+            const dTxt = w.fixed_cash
+              ? "зафиксировано"
+              : (Math.abs(w.delta_pct) < 0.2 ? "без изм." : `${w.delta_pct > 0 ? "+" : ""}${w.delta_pct}%`);
+            const dCls = w.fixed_cash ? "color:var(--muted)" : (w.delta_pct > 0.2 ? "color:var(--green)" : (w.delta_pct < -0.2 ? "color:var(--amber)" : "color:var(--muted)"));
+            return `
+              <div class="opt-wrow">
+                <span><strong>${esc(w.ticker)}</strong></span>
+                <span>${w.old_pct}% → <strong>${w.new_pct}%</strong> <span style="font-size:11px;font-weight:700;margin-left:4px;${dCls}">(${esc(dTxt)})</span></span>
+              </div>
+            `;
+          }).join("")}
+        </div>
+        <div class="opt-note">
+          Условия: ${esc(notes.join("; "))}. ${opt.already_optimal ? "Ваш портфель уже близок к оптимуму на этом периоде." : `Прирост Sharpe: ${dSign}${dSharpe}.`} Расчёт основан на прошлых данных и не гарантирует повторения.
+        </div>
+        <button type="button" class="btn-apply-opt" onclick="applyMaxSharpe()">Применить веса и сравнить («Было → Стало»)</button>
+      `;
+    }
+
+    function applyMaxSharpe() {
+      if (!lastResult || !lastResult.optimization) return;
+      const opt = lastResult.optimization;
+
+      // Фиксируем текущий портфель как «Было», чтобы сразу увидеть дельту
+      baseline = {
+        metrics: { ...lastResult.metrics },
+        label: lastPortfolioLabel,
+      };
+
+      const newMap = {};
+      opt.weights.forEach(w => { newMap[w.ticker] = w.new_pct; });
+
+      portfolio = portfolio.map(p => ({
+        ...p,
+        weight: newMap[p.ticker] != null ? newMap[p.ticker] : p.weight,
+      }));
+      renderPortfolio(true);
+      optBoxOpen = false;
+      renderOptBox();
+      runAnalysis(false);
     }
 
     function renderActiveChart(data) {
@@ -1495,10 +1842,10 @@
       const pinBtn = document.getElementById("pinBtn");
       if (!baseline || !lastResult) {
         box.style.display = "none";
-        pinBtn.textContent = "📌 Зафиксировать как «Было» (режим «Что если?»)";
+        pinBtn.textContent = "📌 Зафиксировать «Было»";
         return;
       }
-      pinBtn.textContent = "🔄 Обновить «Было» текущим портфелем";
+      pinBtn.textContent = "🔄 Обновить «Было»";
       const b = baseline.metrics;
       const c = lastResult.metrics;
       const pLbl = c.period_label || "5л";
@@ -1550,7 +1897,6 @@
       selectedBenchmark = bench.code || "SPY";
       syncBenchmarkButtons();
 
-      // Плашка ограниченного периода
       const pBanner = document.getElementById("periodBanner");
       if (m.limiting_ticker) {
         pBanner.style.display = "block";
@@ -1570,6 +1916,8 @@
       document.getElementById("shCagr").textContent = `${pLbl} CAGR: ${m.cagr_pct > 0 ? "+" : ""}${m.cagr_pct}%`;
       document.getElementById("shAlpha").textContent = `Альфа: ${m.alpha_pct > 0 ? "+" : ""}${m.alpha_pct}%`;
 
+      renderHealthPassport(data.health_passport);
+      renderOptBox();
       renderActiveChart(data);
       renderAnnualReturns(data.annual_returns, bench);
 
@@ -1694,6 +2042,8 @@
       document.getElementById("compDivIncome").textContent = `~$${comp.annual_div_10k || 0} / год (~$${comp.monthly_div_10k || 0} / мес)`;
       document.getElementById("compTer").textContent = `${(comp.ter_pct || 0).toFixed(2)}% / год (ETF: ${comp.etf_weight_pct || 0}%)`;
       document.getElementById("compFeeDrag").textContent = comp.fee_drag_10y_10k > 0 ? `-$${comp.fee_drag_10y_10k}` : "$0";
+
+      renderStyleBox(data.style_box);
 
       const holdSec = document.getElementById("holdingsSection");
       if (comp.top_holdings && comp.top_holdings.length) {
