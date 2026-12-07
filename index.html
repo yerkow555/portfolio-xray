@@ -134,7 +134,7 @@
       display: flex; align-items: center; justify-content: space-between;
     }
 
-    .search-wrap { position: relative; margin-bottom: 10px; }
+    .search-wrap { position: relative; margin-bottom: 8px; }
     .search-row { display: flex; gap: 8px; }
     .input {
       width: 100%; background: var(--input); border: 1px solid var(--border);
@@ -163,7 +163,28 @@
     .drop-item:hover { background: var(--surface-2); }
     .drop-sym { font-weight: 700; font-size: 14px; }
     .drop-name { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
-    .drop-exch { font-size: 11px; color: var(--cyan); background: rgba(56, 189, 248, 0.12); padding: 2px 7px; border-radius: 6px; }
+    .drop-exch { font-size: 11px; color: var(--cyan); background: rgba(56, 189, 248, 0.12); padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+
+    /* Быстрые кнопки добавления кэша */
+    .cash-quick-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
+      margin-bottom: 11px;
+    }
+    .cash-btn {
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 7px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 700;
+      cursor: pointer; border: 1px dashed var(--border); background: var(--input);
+      color: var(--muted); transition: all 0.15s;
+    }
+    .cash-btn.usd:hover { border-color: #94a3b8; color: var(--text); }
+    .cash-btn.mmf { border-color: rgba(20, 184, 166, 0.38); color: var(--teal); background: rgba(20, 184, 166, 0.07); }
+    .cash-btn.mmf:hover { border-color: var(--teal); }
+    .cash-badge {
+      display: inline-block; font-size: 10px; font-weight: 700;
+      padding: 1.5px 6px; border-radius: 99px; margin-left: 5px; vertical-align: middle;
+    }
+    .cash-badge.zero { background: rgba(148, 163, 184, 0.18); color: var(--muted); }
+    .cash-badge.mmf { background: rgba(20, 184, 166, 0.16); color: var(--teal); }
 
     .pos-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
     .pos-row {
@@ -171,6 +192,8 @@
       background: var(--input); border: 1px solid var(--border);
       border-radius: 12px; padding: 8px 10px;
     }
+    .pos-row.is-cash-zero { border-left: 3px solid #94a3b8; }
+    .pos-row.is-cash-mmf { border-left: 3px solid var(--teal); }
     .pos-info { flex: 1; min-width: 0; }
     .pos-ticker { font-weight: 700; font-size: 14.5px; }
     .pos-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -186,10 +209,29 @@
     .btn-del { background: none; border: none; color: var(--muted); font-size: 19px; cursor: pointer; padding: 4px 6px; }
     .btn-del:hover { color: var(--red); }
 
-    .sum-bar { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 12px; }
+    .sum-bar { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 10px; }
     .sum-ok { color: var(--green); font-weight: 700; }
     .sum-warn { color: var(--amber); font-weight: 700; }
     .btn-link { background: none; border: none; color: var(--cyan); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+
+    /* Выбор бенчмарка */
+    .bench-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 12px;
+    }
+    .bench-lbl { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .bench-seg {
+      display: inline-flex; background: var(--input);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 2px; gap: 2px;
+    }
+    .bench-btn {
+      background: transparent; border: none; color: var(--muted);
+      font-size: 11.5px; font-weight: 700; padding: 5px 9px;
+      border-radius: 8px; cursor: pointer; transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .bench-btn.active { background: var(--cyan); color: #03151a; }
 
     .btn-primary {
       width: 100%; background: linear-gradient(120deg, #0ea5e9, #14b8a6);
@@ -205,10 +247,18 @@
 
     #results { display: none; }
 
+    .period-banner {
+      display: none; margin-bottom: 10px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: var(--amber); border-radius: 12px;
+      padding: 9px 12px; font-size: 12px; line-height: 1.4;
+    }
+
     .tabs-bar {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
       background: var(--card); border: 1px solid var(--border);
-      border-radius: 14px; padding: 4px; margin: 14px 0 12px;
+      border-radius: 14px; padding: 4px; margin: 12px 0 12px;
       position: sticky; top: 6px; z-index: 25;
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
     }
@@ -222,7 +272,7 @@
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
-    .compare-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .compare-actions { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
     .btn-pin {
       width: 100%; background: var(--surface-2); border: 1px dashed var(--border-strong);
       color: var(--cyan); border-radius: 12px; padding: 9px 12px;
@@ -242,6 +292,19 @@
     .cmp-d { font-size: 11px; font-weight: 700; margin-top: 1px; }
 
     .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+    .chart-head-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .chart-toggle {
+      display: inline-flex; background: var(--input);
+      border: 1px solid var(--border); border-radius: 9px; padding: 2px; gap: 2px;
+      flex-shrink: 0;
+    }
+    .chart-tbtn {
+      background: transparent; border: none; color: var(--muted);
+      font-size: 11px; font-weight: 700; padding: 4px 8px;
+      border-radius: 7px; cursor: pointer; white-space: nowrap;
+    }
+    .chart-tbtn.active { background: var(--cyan); color: #03151a; }
+    .chart-tbtn.active.dd-mode { background: var(--red); color: #fff; }
     .chart-legend { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 12px; }
     .leg-item { display: flex; align-items: center; gap: 6px; font-weight: 700; }
     .leg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
@@ -312,7 +375,7 @@
     .proxy-tag { font-size: 10.5px; color: var(--muted); }
     .bar-pair { display: flex; flex-direction: column; gap: 5px; }
     .bar-line { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-    .bar-lbl { width: 74px; color: var(--muted); flex-shrink: 0; }
+    .bar-lbl { width: 78px; color: var(--muted); flex-shrink: 0; }
     .bar-track { flex: 1; height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
     .bar-fill { height: 100%; border-radius: 99px; }
     .bar-num { width: 48px; text-align: right; font-weight: 700; flex-shrink: 0; }
@@ -323,6 +386,8 @@
     .factor-pill { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: rgba(56, 189, 248, 0.14); color: var(--cyan); white-space: nowrap; }
     .factor-pill.warn { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
     .factor-pill.safe { background: rgba(34, 197, 94, 0.15); color: var(--green); }
+    .factor-pill.cash { background: rgba(148, 163, 184, 0.18); color: var(--muted); }
+    .factor-pill.mmf { background: rgba(20, 184, 166, 0.16); color: var(--teal); }
     .risk-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 7px 8px; margin-bottom: 7px; text-align: center; }
     .rm-lbl { font-size: 10.5px; color: var(--muted); }
     .rm-val { font-size: 14px; font-weight: 700; margin-top: 1px; }
@@ -533,10 +598,15 @@
 
       <div class="search-wrap">
         <div class="search-row">
-          <input id="searchInput" class="input" type="text" placeholder="Поиск: VOO, VWRA.L, NVDA, KSPI..." autocomplete="off" />
+          <input id="searchInput" class="input" type="text" placeholder="Поиск: VOO, VWRA.L, NVDA, KSPI, кэш..." autocomplete="off" />
           <button id="addDirectBtn" class="btn-add" title="Добавить тикер">+</button>
         </div>
         <div id="dropdown" class="dropdown"></div>
+      </div>
+
+      <div class="cash-quick-row">
+        <button type="button" class="cash-btn usd" onclick="addTicker('CASH_USD', 'Кэш USD (0% годовых)')">💵 + Кэш 0%</button>
+        <button type="button" class="cash-btn mmf" onclick="addTicker('CASH_MMF', 'Денежный рынок USD (~4% годовых)')">🏦 + Ден. рынок ~4%</button>
       </div>
 
       <div id="posList" class="pos-list"></div>
@@ -546,12 +616,31 @@
         <button id="normalizeBtn" class="btn-link">Выровнять до 100%</button>
       </div>
 
+      <div class="bench-row">
+        <span class="bench-lbl">Сравнивать с <button class="help-dot" onclick="openGuide('benchmark')">?</button></span>
+        <div class="bench-seg" id="benchSegTop">
+          <button type="button" class="bench-btn active" data-bench="SPY" onclick="setBenchmark('SPY', false)">S&P 500</button>
+          <button type="button" class="bench-btn" data-bench="VT" onclick="setBenchmark('VT', false)">Мир (VT)</button>
+          <button type="button" class="bench-btn" data-bench="QQQ" onclick="setBenchmark('QQQ', false)">Nasdaq</button>
+        </div>
+      </div>
+
       <button id="analyzeBtn" class="btn-primary">Запустить анализ портфеля</button>
       <div id="errorBox" class="error-box"></div>
     </div>
 
     <div id="results">
+      <div id="periodBanner" class="period-banner"></div>
+
       <div class="compare-actions">
+        <div class="bench-row" style="margin-bottom:0;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:7px 10px;">
+          <span class="bench-lbl" style="font-weight:700;">Эталон:</span>
+          <div class="bench-seg" id="benchSegRes">
+            <button type="button" class="bench-btn active" data-bench="SPY" onclick="setBenchmark('SPY', true)">S&P 500</button>
+            <button type="button" class="bench-btn" data-bench="VT" onclick="setBenchmark('VT', true)">Мир (VT)</button>
+            <button type="button" class="bench-btn" data-bench="QQQ" onclick="setBenchmark('QQQ', true)">Nasdaq</button>
+          </div>
+        </div>
         <button id="pinBtn" class="btn-pin" onclick="pinBaseline()">📌 Зафиксировать как «Было» (режим «Что если?»)</button>
       </div>
       <div id="compareBox" class="compare-card" style="display:none;"></div>
@@ -566,7 +655,7 @@
       <!-- 1. СВОДКА -->
       <div id="tab-summary" class="tab-panel active">
         <div class="summary-hero">
-          <div class="sh-label">Бета портфеля к S&P 500 <button class="help-dot on-dark" onclick="openGuide('beta')">?</button></div>
+          <div class="sh-label"><span id="shBetaLbl">Бета портфеля к S&P 500</span> <button class="help-dot on-dark" onclick="openGuide('beta')">?</button></div>
           <div class="sh-main">
             <div id="kpiBeta" class="sh-beta">—</div>
             <div id="kpiBetaTag" class="sh-pill">—</div>
@@ -578,8 +667,12 @@
         </div>
 
         <div id="chartCard" class="chart-card" style="display:none;">
-          <div class="section-head" style="margin:0 0 8px;">
-            <div id="chartTitle" class="section-label">Рост $10 000: Портфель vs S&P 500</div>
+          <div class="chart-head-row">
+            <div id="chartTitle" class="section-label">Рост $10 000</div>
+            <div class="chart-toggle">
+              <button type="button" class="chart-tbtn active" data-mode="growth" onclick="setChartMode('growth')">Рост $10k</button>
+              <button type="button" class="chart-tbtn" data-mode="drawdown" onclick="setChartMode('drawdown')">Просадки</button>
+            </div>
           </div>
           <div id="chartLegend" class="chart-legend"></div>
           <div id="chartSvgWrap" class="chart-svg-wrap"></div>
@@ -587,7 +680,7 @@
 
         <div id="annualCard" class="card" style="display:none;">
           <div class="section-head" style="margin:0 0 8px;">
-            <div class="section-label">Доходность по годам vs S&P 500</div>
+            <div id="annualTitle" class="section-label">Доходность по годам vs S&P 500</div>
           </div>
           <div id="annualTableWrap"></div>
         </div>
@@ -608,14 +701,14 @@
         </div>
 
         <div class="card">
-          <div class="stat-row"><span class="stat-k">5л CAGR vs S&P 500 <button class="help-dot" onclick="openGuide('cagr')">?</button></span><span id="stCagr" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Макс. просадка (5л) <button class="help-dot" onclick="openGuide('mdd')">?</button></span><span id="stMdd" class="stat-v c-red">—</span></div>
+          <div class="stat-row"><span class="stat-k"><span id="stCagrLbl">5л CAGR vs S&P 500</span> <button class="help-dot" onclick="openGuide('cagr')">?</button></span><span id="stCagr" class="stat-v">—</span></div>
+          <div class="stat-row"><span class="stat-k"><span id="stMddLbl">Макс. просадка (5л)</span> <button class="help-dot" onclick="openGuide('mdd')">?</button></span><span id="stMdd" class="stat-v c-red">—</span></div>
           <div class="stat-row"><span class="stat-k">Время восстановления <button class="help-dot" onclick="openGuide('recovery')">?</button></span><span id="stRecovery" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Эффективное число активов <button class="help-dot" onclick="openGuide('eff_n')">?</button></span><span id="stEffN" class="stat-v c-cyan">—</span></div>
           <div class="stat-row"><span class="stat-k">Рост / Падение (Capture) <button class="help-dot" onclick="openGuide('capture')">?</button></span><span id="stCapture" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Sortino Ratio <button class="help-dot" onclick="openGuide('sortino')">?</button></span><span id="stSortino" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Годовая волатильность</span><span id="stVol" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Корреляция с S&P 500 <button class="help-dot" onclick="openGuide('corr')">?</button></span><span id="stCorr" class="stat-v">—</span></div>
+          <div class="stat-row"><span class="stat-k"><span id="stCorrLbl">Корреляция с S&P 500</span> <button class="help-dot" onclick="openGuide('corr')">?</button></span><span id="stCorr" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Сквозная доля Tech <button class="help-dot" onclick="openGuide('sectors')">?</button></span><span id="stTech" class="stat-v c-cyan">—</span></div>
         </div>
 
@@ -647,7 +740,7 @@
         <div class="section-head" style="margin-top:4px;"><div class="section-label">Оценка, Дивиденды и Комиссия</div><button class="help-dot" onclick="openGuide('comp_metrics')">?</button></div>
         <div class="card">
           <div class="stat-row"><span class="stat-k">Сквозной P/E портфеля</span><span id="compPe" class="stat-v">—</span></div>
-          <div class="stat-row"><span class="stat-k">Дивидендная доходность</span><span id="compDiv" class="stat-v c-green">—</span></div>
+          <div class="stat-row"><span class="stat-k">Див. / проц. доходность</span><span id="compDiv" class="stat-v c-green">—</span></div>
           <div class="stat-row"><span class="stat-k">Пассивный доход (на $10 000)</span><span id="compDivIncome" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Комиссия портфеля (TER)</span><span id="compTer" class="stat-v">—</span></div>
           <div class="stat-row"><span class="stat-k">Потери на комиссиях за 10 лет (на $10k)</span><span id="compFeeDrag" class="stat-v c-amber">—</span></div>
@@ -721,6 +814,7 @@
       <div id="guideBody" class="modal-body"></div>
     </div>
   </div>
+
   <script>
     const STORAGE_KEY = "xray_portfolio_v1";
 
@@ -749,27 +843,30 @@
         { ticker: "SCHD", name: "US Dividend Equity ETF", weight: 25 },
         { ticker: "TLT", name: "US Treasury 20+ Yr ETF", weight: 20 },
         { ticker: "GLD", name: "SPDR Gold Shares", weight: 10 },
-        { ticker: "KO", name: "Coca-Cola Co.", weight: 10 },
+        { ticker: "CASH_MMF", name: "Денежный рынок USD (~4% годовых)", weight: 10 },
       ],
     };
 
     const GUIDE_ITEMS = [
-      { id: "beta", title: "Бета (Beta) — «нервозность» к рынку", text: "Показывает, насколько сильно ваш портфель реагирует на движения американского рынка (S&P 500). У самого S&P 500 бета равна 1.0.", ex: "Пример: Бета 1.30 значит, что при падении рынка на 10% портфель в среднем просядет на ~13%." },
-      { id: "cagr", title: "CAGR и Альфа (Alpha)", text: "CAGR — реальная среднегодовая доходность за 5 лет со сложным процентом. Альфа показывает доходность сверх того, что объясняется взятым риском (бетой).", ex: "Плюсовая альфа значит, что портфель реально обыгрывал рынок с поправкой на риск." },
-      { id: "es", title: "Expected Shortfall (95%) — «плохой месяц»", text: "Средний убыток в худшие 5% месяцев за 5 лет. Показывает, какой реальный удар по нервам возможен в кризисный месяц.", ex: "Значение -11.5% значит, что в стрессовые месяцы портфель терял в среднем 11.5% за 30 дней." },
-      { id: "sharpe", title: "Sharpe Ratio — КПД портфеля", text: "Сколько доходности (сверх безрисковых 4%) вы получаете за каждую единицу риска.", ex: "Ориентир: 0.7–1.0 — хороший уровень; выше 1.0 — отличный. Сравнивайте с S&P 500 рядом." },
+      { id: "cash", title: "Кэш 0% vs Денежный рынок ~4%", text: "В портфель можно добавить долю свободных денег в процентах двумя способами: «Кэш USD (0%)» — деньги, просто лежащие на брокерском счёте без процента, и «Денежный рынок (~4%)» — короткие казначейские векселя / фонды денежного рынка (аналог SGOV/T-Bills).", ex: "Оба варианта имеют нулевую волатильность и 0% вклада в риск, смягчая просадки, но денежный рынок добавляет ~4% годовых в доходность и пассивный поток." },
+      { id: "benchmark", title: "Эталон сравнения (S&P 500 / Мир VT / Nasdaq)", text: "Вы можете сравнивать свой портфель с тем рынком, который соответствует вашей стратегии. Все эталоны считаются в полной доходности (Total Return, с учётом реинвестирования дивидендов).", ex: "Для глобального портфеля честнее сравниваться с «Мир (VT)», для тех-портфеля — с «Nasdaq 100», для классики США — с «S&P 500 (SPY)»." },
+      { id: "beta", title: "Бета (Beta) — «нервозность» к эталону", text: "Показывает, насколько сильно ваш портфель реагирует на движения выбранного эталона. У самого эталона бета равна 1.0.", ex: "Пример: Бета 1.30 значит, что при падении эталона на 10% портфель в среднем просядет на ~13%." },
+      { id: "cagr", title: "CAGR и Альфа (Alpha)", text: "CAGR — реальная среднегодовая доходность за период со сложным процентом. Альфа показывает доходность сверх того, что объясняется взятым риском (бетой).", ex: "Плюсовая альфа значит, что портфель реально обыгрывал эталон с поправкой на риск." },
+      { id: "underwater", title: "График просадок («Под водой»)", text: "Показывает, на сколько процентов портфель в каждый момент времени отставал от своего предыдущего исторического пика (0% — портфель на новом максимуме).", ex: "Помогает визуально оценить, как глубоко и как долго приходилось сидеть в минусе по сравнению с эталоном." },
+      { id: "es", title: "Expected Shortfall (95%) — «плохой месяц»", text: "Средний убыток в худшие 5% месяцев за период. Показывает, какой реальный удар по нервам возможен в кризисный месяц.", ex: "Значение -11.5% значит, что в стрессовые месяцы портфель терял в среднем 11.5% за 30 дней." },
+      { id: "sharpe", title: "Sharpe Ratio — КПД портфеля", text: "Сколько доходности (сверх безрисковых 4%) вы получаете за каждую единицу риска.", ex: "Ориентир: 0.7–1.0 — хороший уровень; выше 1.0 — отличный. Сравнивайте с эталоном рядом." },
       { id: "sortino", title: "Sortino Ratio — штраф только за падения", text: "В отличие от Sharpe, считает риском только падения вниз и не штрафует за резкий рост.", ex: "Выше 1.0–1.5 — хороший баланс доходности и мягких просадок." },
-      { id: "mdd", title: "Макс. просадка (Max Drawdown)", text: "Самое глубокое падение от локального пика до дна за последние 5 лет.", ex: "-28% значит, что каждые $10 000 временно превращались в $7 200." },
+      { id: "mdd", title: "Макс. просадка (Max Drawdown)", text: "Самое глубокое падение от локального пика до дна за расчётный период.", ex: "-28% значит, что каждые $10 000 временно превращались в $7 200." },
       { id: "recovery", title: "Время восстановления (Time to Recovery)", text: "Сколько месяцев портфель находился «под водой» от пика макс. просадки до полного возврата в ноль.", ex: "Помогает понять, хватит ли терпения пересидеть затяжной кризис без панических продаж." },
       { id: "eff_n", title: "Эффективное число активов", text: "Сколько реально независимых ставок в вашем портфеле с учётом весов и корреляции.", ex: "Если в портфеле 7 бумаг, но 5 из них — техгиганты США, он ведёт себя как 2–3 актива." },
       { id: "twins", title: "Двойники и Диверсификация (Корреляция)", text: "Пары с корреляцией ≥ 0.72 двигаются почти синхронно (мнимая диверсификация). Пары с корреляцией около 0 живут своей жизнью и сглаживают колебания, а ниже 0 — часто идут в противофазе.", ex: "Например, WMT ↔ NVDA (0.07) — независимые бизнесы, а VOO ↔ TLT (-0.20) — противофаза." },
-      { id: "capture", title: "Upside / Downside Capture", text: "Сколько % от роста S&P 500 портфель забирал в плюсовые месяцы и сколько % от падений ловил в минусовые.", ex: "Идеал: Upside > 100%, Downside < 100%." },
-      { id: "corr", title: "Корреляция с S&P 500", text: "Насколько синхронно портфель двигается с рынком США (от -1.0 до +1.0).", ex: "0.90+ — почти копия ритма рынка США; ниже 0.75 — есть заметные защитные активы." },
-      { id: "risk_contrib", title: "Вклад в риск (Risk Contribution)", text: "Доля в деньгах и доля в риске — разные вещи. Волатильная акция на 15% веса может создавать 35–40% всех колебаний портфеля.", ex: "Если вклад в риск сильно выше веса, именно эта бумага диктует настроение портфеля." },
+      { id: "capture", title: "Upside / Downside Capture", text: "Сколько % от роста эталона портфель забирал в плюсовые месяцы и сколько % от падений ловил в минусовые.", ex: "Идеал: Upside > 100%, Downside < 100%." },
+      { id: "corr", title: "Корреляция с эталоном", text: "Насколько синхронно портфель двигается с выбранным эталоном (от -1.0 до +1.0).", ex: "0.90+ — почти копия ритма эталона; ниже 0.75 — есть заметные защитные активы или кэш." },
+      { id: "risk_contrib", title: "Вклад в риск (Risk Contribution)", text: "Доля в деньгах и доля в риске — разные вещи. Волатильная акция на 15% веса может создавать 35–40% всех колебаний портфеля, тогда как кэш даёт 0% риска.", ex: "Если вклад в риск сильно выше веса, именно эта бумага диктует настроение портфеля." },
       { id: "overlap", title: "Скрытое пересечение ETF", text: "Если вы держите VOO и отдельно покупаете NVDA или AAPL, доли складываются — реальная ставка на одну компанию оказывается выше, чем кажется.", ex: "45% в VOO + 20% в NVDA дают ~23% реального веса в одной только NVIDIA." },
-      { id: "comp_metrics", title: "Сквозной P/E, Дивиденды и Комиссия (TER)", text: "P/E показывает, насколько дорог ваш портфель к рынку (~25x у S&P 500). TER — годовая комиссия ETF-фондов, которая каждый год тихо списывается из доходности.", ex: "TER до 0.15% — отлично. Аккумулирующие фонды (VWRA.L, CSPX.L) реинвестируют дивиденды внутри себя (дивдоходность на счёт = 0%)." },
-      { id: "sectors", title: "Сквозные сектора (Look-Through)", text: "Мы заглядываем внутрь популярных ETF (в VOO уже ~32% технологий) и суммируем их с отдельными акциями.", ex: "Показывает вашу реальную отраслевую концентрацию." },
-      { id: "dca", title: "Калькулятор пополнений и коридор (DCA)", text: "Базовая доходность считается по рыночной модели (4% + Бета × 5.5% + поправка на альфу − налог на волатильность). Осторожный и оптимистичный сценарии зависят от реальной волатильности и срока (на 10 годах коридор уже, чем на 5).", ex: "Для сильно волатильных портфелей осторожный сценарий может честно уходить в минус. Это симуляция, не гарантия." }
+      { id: "comp_metrics", title: "Сквозной P/E, Дивиденды и Комиссия (TER)", text: "P/E показывает, насколько дорог ваш портфель акций к эталону (кэш и золото не искажают P/E). TER — годовая комиссия ETF-фондов.", ex: "TER до 0.15% — отлично. Аккумулирующие фонды (VWRA.L, CSPX.L) реинвестируют дивиденды внутри себя (выплата на счёт = 0%)." },
+      { id: "sectors", title: "Сквозные сектора (Look-Through)", text: "Мы заглядываем внутрь популярных ETF (в VOO уже ~32% технологий) и суммируем их с отдельными акциями и кэшем.", ex: "Показывает вашу реальную отраслевую концентрацию." },
+      { id: "dca", title: "Калькулятор пополнений и коридор (DCA)", text: "Базовая доходность считается по рыночной модели (4% + Бета × 5.5% + поправка на альфу − налог на волатильность). Осторожный и оптимистичный сценарии зависят от реальной волатильности и срока.", ex: "Для сильно волатильных портфелей осторожный сценарий может уходить в минус. Это симуляция, не гарантия." }
     ];
 
     function esc(s) {
@@ -878,6 +975,8 @@
     themeBtn.addEventListener("click", () => setLight(!document.body.classList.contains("light")));
 
     let portfolio = PRESETS.balanced.map(p => ({ ...p }));
+    let selectedBenchmark = "SPY";
+    let chartMode = "growth";
     let lastResult = null;
     let lastPortfolioLabel = "";
     let baseline = null;
@@ -932,6 +1031,31 @@
       renderPortfolio(true);
     }
 
+    function syncBenchmarkButtons() {
+      document.querySelectorAll(".bench-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.bench === selectedBenchmark);
+      });
+    }
+
+    function setBenchmark(code, autoAnalyze) {
+      if (selectedBenchmark === code) return;
+      selectedBenchmark = code;
+      syncBenchmarkButtons();
+      if (autoAnalyze && lastResult) {
+        runAnalysis(false);
+      }
+    }
+
+    function setChartMode(mode) {
+      chartMode = mode;
+      document.querySelectorAll(".chart-tbtn").forEach(b => {
+        const isAct = b.dataset.mode === mode;
+        b.classList.toggle("active", isAct);
+        b.classList.toggle("dd-mode", isAct && mode === "drawdown");
+      });
+      if (lastResult) renderActiveChart(lastResult);
+    }
+
     const posListEl = document.getElementById("posList");
     const sumStatusEl = document.getElementById("sumStatus");
     const searchInput = document.getElementById("searchInput");
@@ -944,19 +1068,28 @@
     }
 
     function renderPortfolio(shouldSave = true) {
-      posListEl.innerHTML = portfolio.map((p, i) => `
-        <div class="pos-row">
-          <div class="pos-info">
-            <div class="pos-ticker">${esc(p.ticker)}</div>
-            <div class="pos-sub">${esc(p.name || "Актив")}</div>
+      posListEl.innerHTML = portfolio.map((p, i) => {
+        const isZero = p.ticker === "CASH_USD";
+        const isMmf = p.ticker === "CASH_MMF";
+        const rowCls = isZero ? "is-cash-zero" : (isMmf ? "is-cash-mmf" : "");
+        const badge = isZero
+          ? '<span class="cash-badge zero">0% годовых</span>'
+          : (isMmf ? '<span class="cash-badge mmf">~4% годовых</span>' : "");
+        const titleLabel = isZero ? "💵 CASH_USD" : (isMmf ? "🏦 CASH_MMF" : esc(p.ticker));
+        return `
+          <div class="pos-row ${rowCls}">
+            <div class="pos-info">
+              <div class="pos-ticker">${titleLabel}${badge}</div>
+              <div class="pos-sub">${esc(p.name || "Актив")}</div>
+            </div>
+            <div class="weight-box">
+              <input class="weight-input" type="number" min="0" max="100" step="0.5" value="${p.weight}" data-idx="${i}" />
+              <span class="weight-pct">%</span>
+            </div>
+            <button class="btn-del" data-del="${i}">×</button>
           </div>
-          <div class="weight-box">
-            <input class="weight-input" type="number" min="0" max="100" step="0.5" value="${p.weight}" data-idx="${i}" />
-            <span class="weight-pct">%</span>
-          </div>
-          <button class="btn-del" data-del="${i}">×</button>
-        </div>
-      `).join("");
+        `;
+      }).join("");
 
       posListEl.querySelectorAll(".weight-input").forEach(inp => {
         inp.addEventListener("input", e => {
@@ -1068,17 +1201,29 @@
       `).join("");
     }
 
-    function renderChart(chart) {
+    function renderActiveChart(data) {
+      if (chartMode === "drawdown") {
+        renderDrawdownChart(data.drawdown_chart, data.benchmark);
+      } else {
+        renderGrowthChart(data.chart, data.benchmark);
+      }
+    }
+
+    function renderGrowthChart(chart, benchInfo) {
       const card = document.getElementById("chartCard");
       if (!chart || !chart.portfolio || chart.portfolio.length < 2) {
         card.style.display = "none";
         return;
       }
+      const bLbl = (benchInfo && benchInfo.short) || "S&P 500";
+      const bSeries = chart.benchmark || chart.sp500;
+      const bEnd = chart.bench_end != null ? chart.bench_end : chart.sp500_end;
+
       card.style.display = "block";
       document.getElementById("chartTitle").textContent = `Рост ${fmtMoney(chart.start_amount)} за ${chart.period_years} г.`;
       document.getElementById("chartLegend").innerHTML = `
         <span class="leg-item" style="color:var(--cyan)"><span class="leg-dot" style="background:var(--cyan)"></span>Портфель: ${fmtMoney(chart.port_end)}</span>
-        <span class="leg-item" style="color:var(--muted)"><span class="leg-dot" style="background:#64748b"></span>S&P 500: ${fmtMoney(chart.sp500_end)}</span>
+        <span class="leg-item" style="color:var(--muted)"><span class="leg-dot" style="background:#64748b"></span>${esc(bLbl)}: ${fmtMoney(bEnd)}</span>
       `;
 
       const W = 400, H = 165;
@@ -1086,7 +1231,7 @@
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
 
-      const allVals = chart.portfolio.concat(chart.sp500);
+      const allVals = chart.portfolio.concat(bSeries);
       let minV = Math.min(...allVals);
       let maxV = Math.max(...allVals);
       if (maxV <= minV) { maxV = minV + 1000; }
@@ -1099,7 +1244,7 @@
       const yOf = v => padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
 
       const pPts = chart.portfolio.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
-      const sPts = chart.sp500.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+      const sPts = bSeries.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
       const areaPts = `${padL},${padT + plotH} ${pPts} ${(padL + plotW).toFixed(1)},${padT + plotH}`;
 
       const midV = (minV + maxV) / 2;
@@ -1134,25 +1279,93 @@
       `;
     }
 
-    function renderAnnualReturns(rows) {
+    function renderDrawdownChart(dd, benchInfo) {
+      const card = document.getElementById("chartCard");
+      if (!dd || !dd.portfolio || dd.portfolio.length < 2) {
+        card.style.display = "none";
+        return;
+      }
+      const bLbl = (benchInfo && benchInfo.short) || "S&P 500";
+      card.style.display = "block";
+      document.getElementById("chartTitle").innerHTML = `Глубина просадок («Под водой») <button class="help-dot" onclick="openGuide('underwater')">?</button>`;
+      document.getElementById("chartLegend").innerHTML = `
+        <span class="leg-item" style="color:var(--red)"><span class="leg-dot" style="background:var(--red)"></span>Портфель: дно ${dd.port_mdd}% (сейчас ${dd.current_dd}%)</span>
+        <span class="leg-item" style="color:var(--muted)"><span class="leg-dot" style="background:#64748b"></span>${esc(bLbl)}: ${dd.bench_mdd}%</span>
+      `;
+
+      const W = 400, H = 165;
+      const padL = 42, padR = 10, padT = 12, padB = 24;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const allVals = dd.portfolio.concat(dd.benchmark);
+      const minV = Math.min(-5, Math.floor(Math.min(...allVals) / 5) * 5);
+      const maxV = 0;
+
+      const n = dd.portfolio.length;
+      const xOf = i => padL + (i / (n - 1)) * plotW;
+      const yOf = v => padT + ((maxV - v) / (maxV - minV)) * plotH;
+
+      const pPts = dd.portfolio.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+      const sPts = dd.benchmark.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+      const areaPts = `${padL},${padT} ${pPts} ${(padL + plotW).toFixed(1)},${padT}`;
+
+      const midV = minV / 2;
+      const dStart = dd.dates[0];
+      const dMid = dd.dates[Math.floor(n / 2)];
+      const dEnd = dd.dates[n - 1];
+
+      document.getElementById("chartSvgWrap").innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="ddGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ef4444" stop-opacity="0.06" />
+              <stop offset="100%" stop-color="#ef4444" stop-opacity="0.32" />
+            </linearGradient>
+          </defs>
+          <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="currentColor" stroke-opacity="0.22" />
+          <line x1="${padL}" y1="${(padT + plotH / 2).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH / 2).toFixed(1)}" stroke="currentColor" stroke-opacity="0.1" stroke-dasharray="3 3" />
+          <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="currentColor" stroke-opacity="0.12" />
+
+          <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" font-size="9.5" fill="#8b95a5">0%</text>
+          <text x="${padL - 6}" y="${(padT + plotH / 2 + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#8b95a5">${midV.toFixed(0)}%</text>
+          <text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" font-size="9.5" fill="#8b95a5">${minV.toFixed(0)}%</text>
+
+          <polygon points="${areaPts}" fill="url(#ddGrad)" />
+          <polyline points="${sPts}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" />
+          <polyline points="${pPts}" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+
+          <text x="${padL}" y="${H - 5}" text-anchor="start" font-size="9.5" fill="#8b95a5">${esc(dStart)}</text>
+          <text x="${(padL + plotW / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="#8b95a5">${esc(dMid)}</text>
+          <text x="${W - padR}" y="${H - 5}" text-anchor="end" font-size="9.5" fill="#8b95a5">${esc(dEnd)}</text>
+        </svg>
+      `;
+    }
+
+    function renderAnnualReturns(rows, benchInfo) {
       const card = document.getElementById("annualCard");
       if (!rows || !rows.length) { card.style.display = "none"; return; }
+      const bLbl = (benchInfo && benchInfo.short) || "S&P 500";
       card.style.display = "block";
+      document.getElementById("annualTitle").textContent = `Доходность по годам vs ${bLbl}`;
       const fmtPct = v => `${v > 0 ? "+" : ""}${v}%`;
       document.getElementById("annualTableWrap").innerHTML = `
         <table class="yr-table">
           <thead>
-            <tr><th>Год</th><th>Портфель</th><th>S&P 500</th><th>Разница</th></tr>
+            <tr><th>Год</th><th>Портфель</th><th>${esc(bLbl)}</th><th>Разница</th></tr>
           </thead>
           <tbody>
-            ${rows.map(r => `
-              <tr>
-                <td>${esc(r.year)}</td>
-                <td class="${r.portfolio_pct >= 0 ? "c-green" : "c-red"}">${esc(fmtPct(r.portfolio_pct))}</td>
-                <td style="color:var(--muted)">${esc(fmtPct(r.sp500_pct))}</td>
-                <td class="${r.diff_pct >= 0 ? "c-cyan" : "c-amber"}">${esc(fmtPct(r.diff_pct))}</td>
-              </tr>
-            `).join("")}
+            ${rows.map(r => {
+              const bVal = r.benchmark_pct != null ? r.benchmark_pct : r.sp500_pct;
+              return `
+                <tr>
+                  <td>${esc(r.year)}</td>
+                  <td class="${r.portfolio_pct >= 0 ? "c-green" : "c-red"}">${esc(fmtPct(r.portfolio_pct))}</td>
+                  <td style="color:var(--muted)">${esc(fmtPct(bVal))}</td>
+                  <td class="${r.diff_pct >= 0 ? "c-cyan" : "c-amber"}">${esc(fmtPct(r.diff_pct))}</td>
+                </tr>
+              `;
+            }).join("")}
           </tbody>
         </table>
       `;
@@ -1198,9 +1411,8 @@
         `;
       }).join("");
 
-      // Рыночная модель + поправка на альфу и налог на волатильность (-vol^2 / 2)
-      const beta = Number(lastResult.metrics.beta) || 1.0;
-      const vol = Math.max(0.05, (Number(lastResult.metrics.volatility_pct) || 16) / 100);
+      const beta = Number(lastResult.metrics.beta) || 0;
+      const vol = Math.max(0.01, (Number(lastResult.metrics.volatility_pct) || 0) / 100);
       const alpha = (Number(lastResult.metrics.alpha_pct) || 0) / 100;
       const alphaAdj = Math.max(-0.04, Math.min(0.04, alpha * 0.20));
       const baseRate = Math.max(-0.05, Math.min(0.16, 0.04 + beta * 0.055 + alphaAdj - 0.5 * vol * vol));
@@ -1289,6 +1501,7 @@
       pinBtn.textContent = "🔄 Обновить «Было» текущим портфелем";
       const b = baseline.metrics;
       const c = lastResult.metrics;
+      const pLbl = c.period_label || "5л";
 
       const deltaItem = (title, oldV, newV, suffix, higherIsBetter) => {
         const diff = Math.round((newV - oldV) * 100) / 100;
@@ -1316,46 +1529,64 @@
         </div>
         <div class="cmp-sub">База («Было»): ${esc(baseline.label)}</div>
         <div class="cmp-grid">
-          ${deltaItem("Бета к рынку", b.beta, c.beta, "", false)}
-          ${deltaItem("5л CAGR", b.cagr_pct, c.cagr_pct, "%", true)}
+          ${deltaItem("Бета к эталону", b.beta, c.beta, "", false)}
+          ${deltaItem(`${pLbl} CAGR`, b.cagr_pct, c.cagr_pct, "%", true)}
           ${deltaItem("Sharpe Ratio", b.sharpe, c.sharpe, "", true)}
           ${deltaItem("Макс. просадка", b.max_drawdown_pct, c.max_drawdown_pct, "%", true)}
         </div>
       `;
     }
 
-    function renderResults(data) {
+    function renderResults(data, shouldScroll = true) {
       lastResult = data;
       const m = data.metrics;
       const ex = data.explanations;
       const rec = data.recovery || {};
+      const bench = data.benchmark || { code: "SPY", label: "S&P 500", short: "S&P 500" };
+      const pLbl = m.period_label || "5л";
       const corr = data.correlations || { twins: [], defenders: [], effective_n: m.effective_n || 1, actual_n: m.actual_n || data.positions.length };
       const comp = data.composition || {};
 
+      selectedBenchmark = bench.code || "SPY";
+      syncBenchmarkButtons();
+
+      // Плашка ограниченного периода
+      const pBanner = document.getElementById("periodBanner");
+      if (m.limiting_ticker) {
+        pBanner.style.display = "block";
+        pBanner.innerHTML = `⏳ Период расчёта ограничен историей <strong>${esc(m.limiting_ticker)}</strong>: ${esc(m.period_start)} — ${esc(m.period_end)} (${m.period_years} г. вместо 5 лет).`;
+      } else {
+        pBanner.style.display = "none";
+      }
+
       // 1. Сводка
+      document.getElementById("shBetaLbl").textContent = `Бета портфеля к ${bench.label}`;
       document.getElementById("kpiBeta").textContent = m.beta.toFixed(2);
       const tag = document.getElementById("kpiBetaTag");
-      if (m.beta > 1.15) { tag.textContent = "Агрессивнее рынка"; tag.className = "sh-pill"; }
-      else if (m.beta < 0.85) { tag.textContent = "Спокойнее рынка"; tag.className = "sh-pill good"; }
-      else { tag.textContent = "На уровне рынка"; tag.className = "sh-pill mid"; }
+      if (m.beta > 1.15) { tag.textContent = "Агрессивнее эталона"; tag.className = "sh-pill"; }
+      else if (m.beta < 0.85) { tag.textContent = "Спокойнее эталона"; tag.className = "sh-pill good"; }
+      else { tag.textContent = "На уровне эталона"; tag.className = "sh-pill mid"; }
 
-      document.getElementById("shCagr").textContent = `5л CAGR: ${m.cagr_pct > 0 ? "+" : ""}${m.cagr_pct}%`;
+      document.getElementById("shCagr").textContent = `${pLbl} CAGR: ${m.cagr_pct > 0 ? "+" : ""}${m.cagr_pct}%`;
       document.getElementById("shAlpha").textContent = `Альфа: ${m.alpha_pct > 0 ? "+" : ""}${m.alpha_pct}%`;
 
-      renderChart(data.chart);
-      renderAnnualReturns(data.annual_returns);
+      renderActiveChart(data);
+      renderAnnualReturns(data.annual_returns, bench);
 
       document.getElementById("kpiES").textContent = `${m.expected_shortfall_95_pct}%`;
       document.getElementById("kpiSharpe").textContent = m.sharpe.toFixed(2);
-      document.getElementById("kpiSharpeBench").textContent = `S&P 500: ${m.bench_sharpe.toFixed(2)}`;
+      document.getElementById("kpiSharpeBench").textContent = `${bench.short}: ${m.bench_sharpe.toFixed(2)}`;
 
+      document.getElementById("stCagrLbl").textContent = `${pLbl} CAGR vs ${bench.short}`;
       document.getElementById("stCagr").textContent = `${m.cagr_pct}% vs ${m.bench_cagr_pct}%`;
-      document.getElementById("stMdd").textContent = `${m.max_drawdown_pct}% (S&P: ${m.bench_max_drawdown_pct}%)`;
+      document.getElementById("stMddLbl").textContent = `Макс. просадка (${pLbl})`;
+      document.getElementById("stMdd").textContent = `${m.max_drawdown_pct}% (${bench.short}: ${m.bench_max_drawdown_pct}%)`;
       document.getElementById("stRecovery").textContent = rec.label || "—";
-      document.getElementById("stEffN").textContent = `${corr.effective_n} из ${corr.actual_n} бумаг`;
+      document.getElementById("stEffN").textContent = `${corr.effective_n} из ${corr.actual_n} позиций`;
       document.getElementById("stCapture").textContent = `${m.upside_capture_pct}% / ${m.downside_capture_pct}%`;
       document.getElementById("stSortino").textContent = m.sortino.toFixed(2);
       document.getElementById("stVol").textContent = `${m.volatility_pct}% / год`;
+      document.getElementById("stCorrLbl").textContent = `Корреляция с ${bench.short}`;
       document.getElementById("stCorr").textContent = m.correlation.toFixed(2);
       document.getElementById("stTech").textContent = `${m.effective_tech_pct}%`;
 
@@ -1364,10 +1595,10 @@
       document.getElementById("txtTech").textContent = ex.tech_breadth;
       document.getElementById("verdictBox").textContent = ex.verdict;
 
-      // 2. Риски — Корреляции (Двойники и Слабо связанные пары)
+      // 2. Риски — Корреляции
       let corrHtml = `
         <div style="font-size:12.5px;margin-bottom:10px;color:var(--muted);">
-          В портфеле <strong style="color:var(--text)">${corr.actual_n}</strong> бумаг, но по весам и корреляции он ведёт себя как
+          В портфеле <strong style="color:var(--text)">${corr.actual_n}</strong> позиций, но по весам и корреляции он ведёт себя как
           <strong class="c-cyan">${corr.effective_n}</strong> независимых актива.
         </div>
       `;
@@ -1400,19 +1631,24 @@
           `;
         }).join("");
       } else {
-        corrHtml += `<div style="font-size:12px;color:var(--muted);">Низкокоррелированных пар нет — активы склонны падать вместе.</div>`;
+        corrHtml += `<div style="font-size:12px;color:var(--muted);">Низкокоррелированных рыночных пар нет — активы склонны падать вместе.</div>`;
       }
       document.getElementById("corrBox").innerHTML = corrHtml;
 
       document.getElementById("crisesList").innerHTML = data.crises.map(c => {
+        const bDd = c.benchmark_dd_pct != null ? c.benchmark_dd_pct : c.sp500_dd_pct;
+        const bName = c.benchmark_label || "S&P 500";
         const pAbs = Math.min(100, Math.abs(c.portfolio_dd_pct));
-        const sAbs = Math.min(100, Math.abs(c.sp500_dd_pct));
-        const worse = c.portfolio_dd_pct < c.sp500_dd_pct;
+        const sAbs = Math.min(100, Math.abs(bDd));
+        const worse = c.portfolio_dd_pct < bDd;
+        const tags = [];
+        if (c.used_proxy) tags.push("через прокси");
+        if (c.bench_fallback) tags.push("эталон: S&P 500");
         return `
           <div class="crisis-item">
             <div class="crisis-head">
               <div class="crisis-name">${esc(c.name)}</div>
-              ${c.used_proxy ? '<span class="proxy-tag">через прокси</span>' : ''}
+              ${tags.length ? `<span class="proxy-tag">${esc(tags.join(" · "))}</span>` : ""}
             </div>
             <div class="bar-pair">
               <div class="bar-line">
@@ -1421,18 +1657,21 @@
                 <span class="bar-num ${worse ? "c-red" : "c-amber"}">${c.portfolio_dd_pct}%</span>
               </div>
               <div class="bar-line">
-                <span class="bar-lbl">S&P 500</span>
+                <span class="bar-lbl">${esc(bName)}</span>
                 <div class="bar-track"><div class="bar-fill" style="width:${sAbs}%;background:#64748b"></div></div>
-                <span class="bar-num">${c.sp500_dd_pct}%</span>
+                <span class="bar-num">${bDd}%</span>
               </div>
             </div>
           </div>`;
       }).join("");
 
       document.getElementById("riskPositions").innerHTML = data.positions.map(p => {
-        const pillCls = (p.factor.includes("Волатильн") || p.factor.includes("Точечн"))
-          ? "warn"
-          : ((p.factor.includes("Стабилизатор") || p.factor.includes("ядро")) ? "safe" : "");
+        let pillCls = "";
+        if (p.ticker === "CASH_USD") pillCls = "cash";
+        else if (p.ticker === "CASH_MMF") pillCls = "mmf";
+        else if (p.factor.includes("Волатильн") || p.factor.includes("Точечн")) pillCls = "warn";
+        else if (p.factor.includes("Стабилизатор") || p.factor.includes("ядро")) pillCls = "safe";
+        const riskCls = p.is_cash ? "c-green" : (p.risk_contrib_pct > p.weight_pct * 1.3 ? "c-amber" : "c-cyan");
         return `
           <div class="risk-card">
             <div class="risk-top">
@@ -1441,15 +1680,16 @@
             </div>
             <div class="risk-metrics">
               <div><div class="rm-lbl">Вес</div><div class="rm-val">${p.weight_pct}%</div></div>
-              <div><div class="rm-lbl">Вклад в риск</div><div class="rm-val ${p.risk_contrib_pct > p.weight_pct * 1.3 ? "c-amber" : "c-cyan"}">${p.risk_contrib_pct}%</div></div>
+              <div><div class="rm-lbl">Вклад в риск</div><div class="rm-val ${riskCls}">${p.risk_contrib_pct}%</div></div>
               <div><div class="rm-lbl">Бета</div><div class="rm-val">${p.beta.toFixed(2)}</div></div>
             </div>
             <div class="risk-profile">${esc(p.profile)}</div>
           </div>`;
       }).join("");
 
-      // 3. Состав (P/E, Дивиденды, TER, Скрытые пересечения, Сектора, География/Валюта)
-      document.getElementById("compPe").textContent = comp.portfolio_pe ? `${comp.portfolio_pe}x (S&P: ~${comp.sp500_pe}x)` : "—";
+      // 3. Состав
+      const benchPe = comp.bench_pe || comp.sp500_pe || 25;
+      document.getElementById("compPe").textContent = comp.portfolio_pe ? `${comp.portfolio_pe}x (${bench.short}: ~${benchPe}x)` : "—";
       document.getElementById("compDiv").textContent = `${(comp.div_yield_pct || 0).toFixed(2)}% / год`;
       document.getElementById("compDivIncome").textContent = `~$${comp.annual_div_10k || 0} / год (~$${comp.monthly_div_10k || 0} / мес)`;
       document.getElementById("compTer").textContent = `${(comp.ter_pct || 0).toFixed(2)}% / год (ETF: ${comp.etf_weight_pct || 0}%)`;
@@ -1506,10 +1746,12 @@
 
       const resEl = document.getElementById("results");
       resEl.style.display = "block";
-      resEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (shouldScroll) {
+        resEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     }
 
-    analyzeBtn.addEventListener("click", async () => {
+    async function runAnalysis(shouldScroll = true) {
       errorBox.style.display = "none";
       const valid = portfolio.filter(p => p.weight > 0);
       if (!valid.length) return showError("Добавьте хотя бы одну бумагу с весом больше 0%.");
@@ -1520,23 +1762,29 @@
         const resp = await authFetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ positions: valid.map(p => ({ ticker: p.ticker, weight: p.weight })) })
+          body: JSON.stringify({
+            positions: valid.map(p => ({ ticker: p.ticker, weight: p.weight })),
+            benchmark: selectedBenchmark
+          })
         });
         const data = await resp.json();
         if (resp.status === 401) {
           throw new Error("Сессия истекла. Нажмите три точки вверху и выберите «Обновить страницу».");
         }
         if (!resp.ok) throw new Error(data.detail || "Ошибка расчёта");
-        renderResults(data);
+        renderResults(data, shouldScroll);
       } catch (err) {
         showError(err.message);
       } finally {
         analyzeBtn.disabled = false;
         analyzeBtn.textContent = "Запустить анализ портфеля";
       }
-    });
+    }
+
+    analyzeBtn.addEventListener("click", () => runAnalysis(true));
 
     loadSavedPortfolio();
+    syncBenchmarkButtons();
   </script>
 </body>
 </html>

@@ -12,7 +12,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from analytics import analyze_portfolio
+from analytics import BENCHMARKS, analyze_portfolio
 
 app = FastAPI(title="Portfolio Risk X-Ray")
 BASE_DIR = Path(__file__).resolve().parent
@@ -34,17 +34,20 @@ async def verify_cloudflare_proxy(request: Request, call_next):
 
 
 MAX_POSITIONS = 30
-RATE_LIMIT_MAX_REQ = 12
+RATE_LIMIT_MAX_REQ = 15
 RATE_LIMIT_WINDOW_SEC = 60
 INIT_DATA_MAX_AGE_SEC = 7200  # подпись Telegram действительна 2 часа
 
 _rate_buckets: dict[str, list[float]] = defaultdict(list)
 
 POPULAR_TICKERS = [
+    {"symbol": "CASH_USD", "name": "Кэш USD (0% годовых · резерв)", "exchange": "КЭШ 0%"},
+    {"symbol": "CASH_MMF", "name": "Денежный рынок USD (~4% годовых)", "exchange": "КЭШ ~4%"},
     {"symbol": "VOO", "name": "Vanguard S&P 500 ETF", "exchange": "NYSE Arca"},
     {"symbol": "SPY", "name": "SPDR S&P 500 ETF", "exchange": "NYSE Arca"},
     {"symbol": "QQQ", "name": "Invesco QQQ (Nasdaq 100)", "exchange": "NASDAQ"},
     {"symbol": "QQQM", "name": "Invesco Nasdaq 100 ETF", "exchange": "NASDAQ"},
+    {"symbol": "VT", "name": "Vanguard Total World Stock ETF", "exchange": "NYSE Arca"},
     {"symbol": "VWRA.L", "name": "Vanguard FTSE All-World UCITS (USD)", "exchange": "LSE"},
     {"symbol": "VUAA.L", "name": "Vanguard S&P 500 UCITS (USD)", "exchange": "LSE"},
     {"symbol": "CSPX.L", "name": "iShares Core S&P 500 UCITS (USD)", "exchange": "LSE"},
@@ -101,7 +104,6 @@ def verify_telegram_access(init_data: str) -> dict:
     if not received_hash:
         raise HTTPException(status_code=403, detail="Некорректные данные авторизации Telegram.")
 
-    # Проверка срока годности сессии (защита от пересылки initData)
     try:
         auth_date = int(parsed.get("auth_date", "0"))
     except ValueError:
@@ -155,6 +157,7 @@ class PositionItem(BaseModel):
 
 class AnalyzeRequest(BaseModel):
     positions: list[PositionItem]
+    benchmark: str = "SPY"
 
 
 @app.get("/")
@@ -188,9 +191,17 @@ def search_tickers(
     seen = set()
 
     for item in POPULAR_TICKERS:
-        if query in item["symbol"].upper() or query in item["name"].upper():
+        if (
+            query in item["symbol"].upper()
+            or query in item["name"].upper()
+            or query in item["exchange"].upper()
+        ):
             results.append(item)
             seen.add(item["symbol"])
+
+    # Если ищут на кириллице (например «кэш» / «денежный»), не дергаем лишний раз Yahoo
+    if any("А" <= ch <= "Я" or ch == "Ё" for ch in query):
+        return {"results": results[:10]}
 
     try:
         resp = requests.get(
@@ -232,9 +243,13 @@ def run_analysis(
     if len(req.positions) > MAX_POSITIONS:
         raise HTTPException(status_code=400, detail=f"Максимум {MAX_POSITIONS} позиций в одном расчёте.")
 
+    bench_code = (req.benchmark or "SPY").strip().upper()
+    if bench_code not in BENCHMARKS:
+        bench_code = "SPY"
+
     try:
         data = [p.model_dump() for p in req.positions]
-        return analyze_portfolio(data)
+        return analyze_portfolio(data, benchmark=bench_code)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
