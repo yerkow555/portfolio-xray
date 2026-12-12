@@ -16,7 +16,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, field_validator
 
-from analytics import BENCHMARKS, analyze_portfolio
+from analytics import BENCHMARKS, REBALANCE_MODES, analyze_portfolio
 
 logging.basicConfig(
     level=logging.INFO,
@@ -62,7 +62,7 @@ _member_cache: dict[str, tuple[float, bool]] = {}
 
 POPULAR_TICKERS = [
     {"symbol": "CASH_USD", "name": "Кэш USD (0% годовых · резерв)", "exchange": "КЭШ 0%"},
-    {"symbol": "CASH_MMF", "name": "Денежный рынок USD (~4% годовых)", "exchange": "КЭШ ~4%"},
+    {"symbol": "CASH_MMF", "name": "Денежный рынок USD (3M T-Bills · ^IRX)", "exchange": "КЭШ T-Bills"},
     {"symbol": "VOO", "name": "Vanguard S&P 500 ETF", "exchange": "NYSE Arca"},
     {"symbol": "SPY", "name": "SPDR S&P 500 ETF", "exchange": "NYSE Arca"},
     {"symbol": "QQQ", "name": "Invesco QQQ (Nasdaq 100)", "exchange": "NASDAQ"},
@@ -260,11 +260,15 @@ class PositionItem(BaseModel):
 class AnalyzeRequest(BaseModel):
     positions: list[PositionItem]
     benchmark: str = "SPY"
+    rebalance: str = "annual"
 
 
 @app.get("/")
 def serve_home():
-    return FileResponse(BASE_DIR / "index.html")
+    return FileResponse(
+        BASE_DIR / "index.html",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
 
 
 @app.get("/logo.jpg")
@@ -352,9 +356,13 @@ def run_analysis(
     if bench_code not in BENCHMARKS:
         bench_code = "SPY"
 
+    rebal_code = (req.rebalance or "annual").strip().lower()
+    if rebal_code not in REBALANCE_MODES:
+        rebal_code = "annual"
+
     try:
         data = [p.model_dump() for p in req.positions]
-        return analyze_portfolio(data, benchmark=bench_code)
+        return analyze_portfolio(data, benchmark=bench_code, rebalance=rebal_code)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except TimeoutError:

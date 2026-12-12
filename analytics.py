@@ -28,7 +28,15 @@ _CALC_SEM = threading.Semaphore(2)
 _PRUNE_LOCK = threading.Lock()
 _last_prune_ts = 0.0
 
-META_SCHEMA_VERSION = 7  # v7: добавлен страновой срез geo_countries для векторной карты портфеля
+META_SCHEMA_VERSION = 8  # v8: улучшенный парсинг UCITS/бондов/стран, санитизация котировок, ^IRX
+
+# Нормализация тикеров на входе под формат Yahoo Finance
+INPUT_TICKER_ALIASES = {
+    "BRK.B": "BRK-B",
+    "BRK.A": "BRK-A",
+    "BF.B": "BF-B",
+    "BF.A": "BF-A",
+}
 
 # Склейка разных классов акций одной компании для Look-Through пересечений
 SHARE_CLASS_ALIASES = {
@@ -85,6 +93,11 @@ BENCHMARKS = {
     "QQQ": {"ticker": "QQQ", "label": "Nasdaq 100", "short": "Nasdaq", "pe": 32.0},
 }
 
+REBALANCE_MODES = {
+    "annual": {"code": "annual", "label": "Ежегодная ребалансировка", "short": "Ребаланс 1р/год"},
+    "none": {"code": "none", "label": "Без ребалансировки (Buy & Hold)", "short": "Buy & Hold"},
+}
+
 VIRTUAL_CASH = {
     "CASH_USD": {
         "name": "Кэш USD (0% годовых)",
@@ -96,13 +109,13 @@ VIRTUAL_CASH = {
         "currency": "Кэш USD (0%)",
     },
     "CASH_MMF": {
-        "name": "Денежный рынок USD (~4% годовых)",
-        "short_name": "Денежный рынок 4%",
+        "name": "Денежный рынок USD (T-Bills)",
+        "short_name": "Денежный рынок",
         "annual_rate": 0.04,
         "div_yield": 4.0,
-        "role": "Денежный рынок (~4%)",
-        "profile": "Фонд денежного рынка / T-Bills USD (~4% годовых)",
-        "currency": "Денежный рынок USD (~4%)",
+        "role": "Денежный рынок (T-Bills)",
+        "profile": "Фонд денежного рынка / 3M US T-Bills (^IRX)",
+        "currency": "Денежный рынок USD (T-Bills)",
     },
 }
 
@@ -168,6 +181,11 @@ COUNTRY_RU = {
     "CA": "Канада",
     "MX": "Мексика",
     "BR": "Бразилия",
+    "AR": "Аргентина",
+    "CL": "Чили",
+    "CO": "Колумбия",
+    "PE": "Перу",
+    "UY": "Уругвай",
     "GB": "Великобритания",
     "IE": "Ирландия",
     "FR": "Франция",
@@ -182,6 +200,9 @@ COUNTRY_RU = {
     "DK": "Дания",
     "BE": "Бельгия",
     "AT": "Австрия",
+    "LU": "Люксембург",
+    "PT": "Португалия",
+    "GR": "Греция",
     "PL": "Польша",
     "TR": "Турция",
     "KZ": "Казахстан",
@@ -201,6 +222,8 @@ COUNTRY_RU = {
     "ID": "Индонезия",
     "TH": "Таиланд",
     "MY": "Малайзия",
+    "VN": "Вьетнам",
+    "PH": "Филиппины",
 }
 
 COUNTRY_NAME_TO_ISO = {
@@ -210,6 +233,11 @@ COUNTRY_NAME_TO_ISO = {
     "canada": "CA",
     "mexico": "MX",
     "brazil": "BR",
+    "argentina": "AR",
+    "chile": "CL",
+    "colombia": "CO",
+    "peru": "PE",
+    "uruguay": "UY",
     "united kingdom": "GB",
     "uk": "GB",
     "great britain": "GB",
@@ -226,6 +254,9 @@ COUNTRY_NAME_TO_ISO = {
     "denmark": "DK",
     "belgium": "BE",
     "austria": "AT",
+    "luxembourg": "LU",
+    "portugal": "PT",
+    "greece": "GR",
     "poland": "PL",
     "turkey": "TR",
     "türkiye": "TR",
@@ -248,6 +279,8 @@ COUNTRY_NAME_TO_ISO = {
     "indonesia": "ID",
     "thailand": "TH",
     "malaysia": "MY",
+    "vietnam": "VN",
+    "philippines": "PH",
 }
 
 SUFFIX_TO_ISO = {
@@ -301,7 +334,7 @@ CRISES = [
     {"id": "dotcom", "name": "Пузырь доткомов (2000–2002)", "start": "2000-03-01", "end": "2002-10-15"},
     {"id": "gfc", "name": "Мировой фин. кризис (2008–2009)", "start": "2007-10-01", "end": "2009-03-15"},
     {"id": "covid", "name": "Обвал COVID-19 (2020)", "start": "2020-02-15", "end": "2020-04-01"},
-    {"id": "rates2022", "name": "Цикл ставок ФРС (2022)", "start": "2022-01-01", "end": "2022-10-20"},
+    {"id": "rates2022", "name": "Цикл ставок ФРС (2022)", "start": "2022-01-01", "end": "2022-12-31"},
 ]
 
 
@@ -384,6 +417,40 @@ init_cache_db()
 def _is_non_us_ticker(ticker: str) -> bool:
     """Возвращает True для бумаг с не-американских бирж (суффикс .L, .IL, .DE, .HK, .T и т.д.)."""
     return ticker not in VIRTUAL_CASH and "." in ticker and not ticker.endswith("-USD")
+
+
+def _sanitize_price_series(s: pd.Series, ticker: str) -> pd.Series:
+    """
+    Очищает ряд цен от типичных артефактов Yahoo Finance:
+    - 100-кратные скачки GBp/GBP (пенсы vs фунты на LSE) на 1–5 дней;
+    - изолированные единичные выбросы > 10x / < 0.1x от локальной медианы.
+    """
+    if s is None or len(s) < 7 or ticker.startswith("^") or ticker.endswith("=X"):
+        return s
+
+    clean = s.copy()
+    med = clean.rolling(7, center=True, min_periods=3).median()
+    ratio = clean / med.replace(0, np.nan)
+
+    # 1. Явные 100x глюки (GBp/GBP и аналоги)
+    mask_100_up = (ratio >= 50.0) & (ratio <= 180.0)
+    mask_100_dn = (ratio >= 0.005) & (ratio <= 0.02)
+    if mask_100_up.any():
+        clean.loc[mask_100_up] = clean.loc[mask_100_up] / 100.0
+        logger.warning("Sanitized %d 100x upward price glitches for %s", int(mask_100_up.sum()), ticker)
+    if mask_100_dn.any():
+        clean.loc[mask_100_dn] = clean.loc[mask_100_dn] * 100.0
+        logger.warning("Sanitized %d 100x downward price glitches for %s", int(mask_100_dn.sum()), ticker)
+
+    # 2. Остаточные экстремальные 1-дневные выбросы (>10x или <0.1x), возвращающиеся к норме
+    med2 = clean.rolling(5, center=True, min_periods=3).median()
+    ratio2 = clean / med2.replace(0, np.nan)
+    bad = (ratio2 > 10.0) | (ratio2 < 0.1)
+    if bad.any():
+        clean.loc[bad] = med2.loc[bad]
+        logger.warning("Sanitized %d extreme price outliers for %s", int(bad.sum()), ticker)
+
+    return clean[clean > 0]
 
 
 def _get_fx_conversion_spec(price_currency: str) -> tuple[float, str | None, str]:
@@ -475,8 +542,8 @@ def _map_country_to_geo(country: str | None, ticker: str) -> str:
         em_keywords = (
             "china", "taiwan", "india", "brazil", "mexico", "korea", "turkey",
             "south africa", "hong kong", "indonesia", "vietnam", "saudi",
-            "united arab emirates", "poland", "chile", "argentina", "thailand",
-            "malaysia", "philippines", "kazakhstan",
+            "united arab emirates", "poland", "chile", "argentina", "uruguay",
+            "colombia", "peru", "thailand", "malaysia", "philippines", "kazakhstan",
         )
         if any(k in c for k in em_keywords):
             return "EM"
@@ -505,11 +572,14 @@ def _map_country_to_iso(country: str | None, ticker: str) -> str:
         for k, iso in COUNTRY_NAME_TO_ISO.items():
             if len(k) >= 4 and k in c:
                 return iso
+        # Страна явно указана, но не США и отсутствует в словаре — не приписываем её ошибочно к США
+        return ""
 
     if "." in t:
         suffix = "." + t.rsplit(".", 1)[-1]
         if suffix in SUFFIX_TO_ISO:
             return SUFFIX_TO_ISO[suffix]
+        return ""
 
     return "US"
 
@@ -672,6 +742,7 @@ def _classify_etf_from_yahoo(
     base_currency: str,
     fd_data: dict,
     pe_val: float | None,
+    live_div: float = 0.0,
 ) -> dict:
     """Классифицирует ETF динамически по данным Yahoo (название, категория, asset_classes, sector_weightings)."""
     u = f"{name or ''} {category or ''}".upper()
@@ -680,10 +751,11 @@ def _classify_etf_from_yahoo(
     stock_pos = float(ac.get("stockPosition") or 0.0)
     yf_sectors = fd_data.get("sectors") or {}
 
-    is_accumulating = bool(
-        re.search(r"\bACC\b|\(ACC\)|ACCUMULATING", u)
-        or (ticker.endswith((".L", ".DE", ".AS", ".SW", ".MI", ".PA")) and "DIST" not in u and "INC" not in u and "UCITS" in u and "YIELD" not in u and "DIV" not in u)
-    )
+    # Явный маркер аккумулирующего фонда; не обнуляем дивиденды распределяющих UCITS (вроде VUSA.L) при live_div > 0.1%
+    explicit_acc = bool(re.search(r"\bACC\b|\(ACC\)|ACCUMULATING", u))
+    explicit_dist = bool(re.search(r"\bDIST\b|\(DIST\)|DISTRIBUTING|\bINC\b|INCOME|DIVIDEND|YIELD", u))
+    is_ucits_eu = ticker.endswith((".L", ".DE", ".AS", ".SW", ".MI", ".PA")) and ("UCITS" in u)
+    is_accumulating = explicit_acc or (is_ucits_eu and not explicit_dist and live_div <= 0.1)
 
     # 1. Крипто-ETF
     if any(k in u for k in ("BITCOIN", "BTC")) and "BLOCKCHAIN" not in u:
@@ -731,9 +803,9 @@ def _classify_etf_from_yahoo(
             "pe": None, "style_weights": {},
         }
 
-    # 3. Облигации и денежный рынок
+    # 3. Облигации и денежный рынок (различаем США, Европу, международные и EM)
     is_bond = (bond_pos >= 0.60) or (
-        stock_pos < 0.30 and any(k in u for k in ("TREASURY", "BOND", "FIXED INCOME", "AGGREGATE", "T-BILL", "CORPORATE DEBT", "TIPS", "ULTRASHORT", "MONEY MARKET"))
+        stock_pos < 0.30 and any(k in u for k in ("TREASURY", "BOND", "FIXED INCOME", "AGGREGATE", "T-BILL", "CORPORATE DEBT", "TIPS", "ULTRASHORT", "MONEY MARKET", "GILT"))
     )
     if is_bond:
         if any(k in u for k in ("20+", "LONG-TERM", "LONG TERM", "EXTENDED DURATION")):
@@ -742,21 +814,48 @@ def _classify_etf_from_yahoo(
             b_proxy = "VFISX"
         else:
             b_proxy = "VFITX"
+
+        if any(k in u for k in ("EMERGING", " EM ")):
+            b_geo, b_cnt = {"EM": 1.0}, {}
+        elif any(k in u for k in ("INTERNATIONAL", "EX-US", "EX US", "NON-US")):
+            b_geo, b_cnt = {"Developed": 0.85, "EM": 0.15}, {}
+        elif any(k in u for k in ("GLOBAL", "WORLD")):
+            b_geo, b_cnt = {"US": 0.45, "Developed": 0.45, "EM": 0.10}, {}
+        elif any(k in u for k in ("EURO", "EUROPE", "EUR ")):
+            b_geo, b_cnt = {"Developed": 1.0}, {"DE": 0.30, "FR": 0.25, "IT": 0.20, "ES": 0.15, "NL": 0.10}
+        elif any(k in u for k in ("GILT", "UK ", "UNITED KINGDOM", "GBP")):
+            b_geo, b_cnt = {"Developed": 1.0}, {"GB": 1.0}
+        else:
+            b_geo, b_cnt = {"US": 1.0}, {"US": 1.0}
+
         return {
             "broad": False, "defensive": True, "is_crypto": False, "accumulating": is_accumulating,
-            "sectors": {"Bonds": 1.0}, "proxy": b_proxy, "proxy_fallback": "VFITX", "proxy_exact_track": True,
-            "geo": {"US": 1.0}, "geo_countries": {"US": 1.0}, "currency": f"Облигации ({base_currency})",
+            "sectors": {"Bonds": 1.0}, "proxy": b_proxy, "proxy_fallback": "VFITX", "proxy_exact_track": (b_geo == {"US": 1.0}),
+            "geo": b_geo, "geo_countries": b_cnt, "currency": f"Облигации ({base_currency})",
             "pe": None, "style_weights": {},
         }
 
-    # 4. Акционные ETF: регионы и страновой срез
-    if any(k in u for k in ("WORLD", "GLOBAL", "ALL-WORLD", "ALL WORLD", "ACWI")):
+    # 4. Акционные ETF: разделяем All-World (с EM) и MSCI World (только развитые рынки)
+    is_all_world = any(k in u for k in ("ALL-WORLD", "ALL WORLD", "TOTAL WORLD", "ACWI", "GLOBAL"))
+    is_msci_world = ("WORLD" in u) and (not is_all_world)
+
+    if is_all_world:
         geo = {"US": 0.63, "Developed": 0.27, "EM": 0.10}
         geo_countries = _normalize_weights_dict({
             "US": 0.63, "JP": 0.055, "GB": 0.035, "CN": 0.030, "CA": 0.028,
             "FR": 0.026, "CH": 0.024, "DE": 0.022, "TW": 0.020, "IN": 0.020,
             "AU": 0.018, "KR": 0.013, "NL": 0.012, "SE": 0.009, "DK": 0.008,
             "IT": 0.007, "ES": 0.007, "BR": 0.005, "SA": 0.004,
+        })
+        curr_lbl = f"Мультивалюта (листинг {base_currency})"
+        broad_geo = True
+    elif is_msci_world:
+        # MSCI World — 100% развитые рынки (~70% США, ~30% Developed ex-US, 0% EM)
+        geo = {"US": 0.70, "Developed": 0.30}
+        geo_countries = _normalize_weights_dict({
+            "US": 0.70, "JP": 0.060, "GB": 0.038, "CA": 0.032, "FR": 0.030,
+            "CH": 0.027, "DE": 0.024, "AU": 0.020, "NL": 0.014, "SE": 0.010,
+            "DK": 0.009, "IT": 0.008, "ES": 0.008, "SG": 0.005, "HK": 0.005,
         })
         curr_lbl = f"Мультивалюта (листинг {base_currency})"
         broad_geo = True
@@ -899,7 +998,7 @@ def _classify_etf_from_yahoo(
             sector_etf_proxy = "XLB"
 
     is_sector_focus = (len(sectors) == 1 and next(iter(sectors.keys())) != "Other") or any(
-        k in u for k in ("SEMICONDUCTOR", "NASDAQ 100", "NASDAQ-100", "QQQ", "SECTOR", "BIOTECH", "ARK ", "THEMATIC")
+        k in u for k in ("SEMICONDUCTOR", "NASDAQ 100", "NASDAQ-100", "QQQ", "SECTOR", "BIOTECH", "ARK ", "THEMATIC", "INVERSE", "SHORT ", "ULTRA", "2X", "3X")
     )
     broad = (not is_sector_focus) and (
         broad_geo
@@ -910,12 +1009,11 @@ def _classify_etf_from_yahoo(
         proxy = sector_etf_proxy
     elif any(k in u for k in ("NASDAQ 100", "NASDAQ-100", "GROWTH")):
         proxy = "QQQ"
-    elif any(k in u for k in ("DIVIDEND", "VALUE")) and "SMALL" not in u:
-        proxy = "XLP"
     elif sectors:
         dom_sec = max(sectors, key=lambda k: sectors[k])
         proxy = SECTOR_PROXIES.get(dom_sec, "SPY") if sectors[dom_sec] >= 0.55 else "SPY"
     else:
+        # Для дивидендных и value ETF используем SPY + фактическую относительную бету, а не XLP
         proxy = "SPY"
 
     style_weights = _infer_etf_style_weights(name, category, pe_val)
@@ -1197,7 +1295,8 @@ def download_close_prices(tickers: list[str], start: str = "1999-12-01") -> pd.D
             parsed = json.loads(data_json)
             s = pd.Series(parsed, dtype=float)
             s.index = pd.to_datetime(s.index)
-            s = s[s > 0]
+            s = s[s > 0] if t != "^IRX" else s[s >= 0]
+            s = _sanitize_price_series(s, t)
             if upd == today and not s.empty:
                 cached_series[t] = s
             else:
@@ -1209,7 +1308,7 @@ def download_close_prices(tickers: list[str], start: str = "1999-12-01") -> pd.D
 
     if to_fetch:
         try:
-            raw = yf.download(to_fetch, start=start, auto_adjust=True, progress=False, threads=False)
+            raw = yf.download(to_fetch, start=start, auto_adjust=True, progress=False, threads=True)
             if not raw.empty:
                 if isinstance(raw.columns, pd.MultiIndex):
                     closes = raw["Close"].copy()
@@ -1227,7 +1326,8 @@ def download_close_prices(tickers: list[str], start: str = "1999-12-01") -> pd.D
                     for t in to_fetch:
                         if t in closes.columns:
                             s = closes[t].dropna()
-                            s = s[s > 0]
+                            s = s[s > 0] if t != "^IRX" else s[s >= 0]
+                            s = _sanitize_price_series(s, t)
                             if not s.empty:
                                 cached_series[t] = s
                                 payload = json.dumps(
@@ -1300,17 +1400,27 @@ def _parse_yf_fundamentals(info: dict, is_etf: bool = False) -> tuple[float | No
             if 0.0 < v <= 0.25:
                 div_val = round(v * 100.0, 2)
 
-        if div_val is None and raw_curr not in MINOR_UNIT_CURRENCIES:
+        if div_val is None:
             rate = info.get("dividendRate") or info.get("trailingAnnualDividendRate")
             price = info.get("regularMarketPrice") or info.get("previousClose") or info.get("navPrice")
             if rate is not None and price is not None and float(price) > 0:
-                ratio = float(rate) / float(price)
-                if 0.0 <= ratio <= 0.25:
-                    div_val = round(ratio * 100.0, 2)
+                p_adj = float(price) / 100.0 if raw_curr in MINOR_UNIT_CURRENCIES else float(price)
+                if p_adj > 0:
+                    ratio = float(rate) / p_adj
+                    if 0.0 <= ratio <= 0.25:
+                        div_val = round(ratio * 100.0, 2)
 
         if div_val is None and info.get("dividendYield") is not None:
             dy = float(info["dividendYield"])
-            if 0.0 <= dy <= 25.0:
+            # Различаем процентный формат (2.5 -> 2.5%) и долевой (0.025 -> 2.5% при наличии rate/ETF)
+            if 0.0 < dy <= 0.20 and (is_etf or info.get("dividendRate") or info.get("trailingAnnualDividendRate")):
+                # Для новых версий yfinance dividendYield обычно уже в %; проверяем, не слишком ли малое значение для плательщика
+                # Если rate отсутствует, для ETF 0.015 почти наверняка доля (1.5%), если нет — оставляем %
+                if is_etf and dy <= 0.15 and dy >= 0.003:
+                    div_val = round(dy * 100.0, 2)
+                else:
+                    div_val = round(dy, 2)
+            elif 0.0 <= dy <= 25.0:
                 div_val = round(dy, 2)
     except Exception:
         pass
@@ -1379,6 +1489,7 @@ def get_asset_meta(ticker: str) -> dict:
         }
 
     cutoff_stock = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d")
+    cutoff_other = (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%d")
     cutoff_etf = (datetime.now(timezone.utc) - timedelta(days=14)).strftime("%Y-%m-%d")
     stale_meta = None
 
@@ -1402,9 +1513,13 @@ def get_asset_meta(ticker: str) -> dict:
                 and "price_currency" in parsed_meta
                 and "style_weights" in parsed_meta
                 and "is_unprofitable" in parsed_meta
-                and (parsed_meta.get("is_etf") or parsed_meta.get("sector_en") != "Other")
             )
-            cutoff = cutoff_etf if parsed_meta.get("is_etf") else cutoff_stock
+            if parsed_meta.get("is_etf"):
+                cutoff = cutoff_etf
+            elif parsed_meta.get("sector_en") == "Other":
+                cutoff = cutoff_other
+            else:
+                cutoff = cutoff_stock
             if is_valid and upd >= cutoff:
                 return parsed_meta
             if is_valid:
@@ -1448,7 +1563,7 @@ def get_asset_meta(ticker: str) -> dict:
         if ter_parsed is None:
             ter_parsed = fd_data.get("ter")
 
-        etf_cls = _classify_etf_from_yahoo(t, name, category, display_curr, fd_data, pe_val)
+        etf_cls = _classify_etf_from_yahoo(t, name, category, display_curr, fd_data, pe_val, live_div=div_val)
         broad = etf_cls["broad"]
         defensive = etf_cls["defensive"]
         is_crypto = etf_cls["is_crypto"]
@@ -1484,7 +1599,7 @@ def get_asset_meta(ticker: str) -> dict:
                     pe_val = gem["pe"]
                 if ter_parsed is None and gem["ter"] is not None:
                     ter_parsed = gem["ter"]
-                if gem["accumulating"]:
+                if gem["accumulating"] and div_val <= 0.1:
                     accumulating = True
                 elif div_val == 0.0 and gem["div_yield"] is not None and not accumulating:
                     div_val = gem["div_yield"]
@@ -1554,18 +1669,18 @@ def get_asset_meta(ticker: str) -> dict:
         "price_currency": raw_curr,
     }
 
-    if is_etf or sector_en != "Other":
-        with _db_conn() as conn:
-            conn.execute(
-                """
-                INSERT INTO meta_cache (ticker, updated_at, meta_json)
-                VALUES (?, ?, ?)
-                ON CONFLICT(ticker) DO UPDATE SET
-                    updated_at = excluded.updated_at,
-                    meta_json = excluded.meta_json
-                """,
-                (t, _today_str(), json.dumps(meta, ensure_ascii=False)),
-            )
+    # Кэшируем все тикеры (включая sector_en == "Other" на 2 дня), чтобы не долбить Yahoo повторно
+    with _db_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO meta_cache (ticker, updated_at, meta_json)
+            VALUES (?, ?, ?)
+            ON CONFLICT(ticker) DO UPDATE SET
+                updated_at = excluded.updated_at,
+                meta_json = excluded.meta_json
+            """,
+            (t, _today_str(), json.dumps(meta, ensure_ascii=False)),
+        )
 
     return meta
 
@@ -1574,6 +1689,9 @@ def classify_position(meta: dict, beta: float, vol_pct: float, mcap_usd_b: float
     """Возвращает (Профиль актива, Роль в портфеле) с учётом капитализации в USD, беты и кэша."""
     if meta.get("is_cash"):
         vc = VIRTUAL_CASH[meta["ticker"]]
+        if meta["ticker"] == "CASH_MMF":
+            dy = float(meta.get("div_yield") or 4.0)
+            return (f"Денежный рынок / 3M US T-Bills (тек. ~{dy:.2f}%)", vc["role"])
         return (vc["profile"], vc["role"])
     if meta.get("defensive"):
         return ("Защитный класс активов", "Стабилизатор")
@@ -1607,6 +1725,138 @@ def classify_position(meta: dict, beta: float, vol_pct: float, mcap_usd_b: float
         return (f"{cap_label} · {sec_ru}", "Точечная ставка")
 
     return (f"{cap_label} · {sec_ru}", "Сбалансированный актив")
+
+
+def simulate_portfolio_returns(
+    asset_rets: pd.DataFrame,
+    weights: np.ndarray,
+    rebalance: str = "annual",
+) -> pd.Series:
+    """
+    Моделирует фактическую дневную доходность портфеля без скрытой ежедневной ребалансировки:
+    - 'annual': ребалансировка к целевым весам в первый торговый день каждого нового года (институциональный стандарт);
+    - 'none': Buy & Hold (веса свободно дрейфуют вместе с ростом/падением бумаг);
+    - 'daily': ежедневная ребалансировка.
+    """
+    if asset_rets.empty:
+        return pd.Series(dtype=float)
+
+    R = asset_rets.values.astype(float)
+    w = np.asarray(weights, dtype=float)
+    n_days = R.shape[0]
+
+    if rebalance == "daily":
+        return pd.Series(R @ w, index=asset_rets.index)
+
+    if rebalance == "none":
+        cum = np.cumprod(1.0 + R, axis=0)
+        wealth = cum @ w
+        prev = np.empty_like(wealth)
+        prev[0] = 1.0
+        prev[1:] = wealth[:-1]
+        p_ret = np.where(prev > 1e-12, (wealth / prev) - 1.0, 0.0)
+        return pd.Series(p_ret, index=asset_rets.index)
+
+    # 'annual' rebalance at first trading day of each calendar year
+    years = asset_rets.index.year.values
+    p_ret = np.empty(n_days, dtype=float)
+    holdings = w.copy()
+    total_w = 1.0
+    prev_year = years[0]
+
+    for i in range(n_days):
+        if years[i] != prev_year:
+            holdings = total_w * w
+            prev_year = years[i]
+        holdings = holdings * (1.0 + R[i])
+        new_w = float(np.sum(holdings))
+        p_ret[i] = (new_w / total_w - 1.0) if total_w > 1e-12 else 0.0
+        total_w = max(new_w, 1e-12)
+
+    return pd.Series(p_ret, index=asset_rets.index)
+
+
+def _build_rf_step_series(
+    prices_full: pd.DataFrame,
+    dates_index: pd.DatetimeIndex,
+    fallback_rate: float = 0.04,
+) -> tuple[pd.Series, float, float, bool]:
+    """
+    Строит исторический ряд дневной безрисковой доходности по 13-недельным US T-Bills (^IRX).
+    Возвращает (rf_step_series, rf_avg_annual, rf_latest_annual, used_live_irx).
+    """
+    if dates_index.empty:
+        return pd.Series(dtype=float), fallback_rate, fallback_rate, False
+
+    dt_days = dates_index.to_series().diff().dt.days.fillna(1.0).clip(lower=1.0, upper=14.0)
+
+    if "^IRX" in prices_full.columns:
+        irx_raw = prices_full["^IRX"].dropna().clip(lower=0.0, upper=20.0)
+        if not irx_raw.empty:
+            irx_raw = irx_raw[~irx_raw.index.duplicated(keep="last")].sort_index()
+            irx_aligned = irx_raw.reindex(dates_index, method="ffill").bfill()
+            if not irx_aligned.dropna().empty:
+                rf_step = (1.0 + irx_aligned / 100.0) ** (dt_days / 365.25) - 1.0
+                rf_avg = float(irx_aligned.mean()) / 100.0
+                rf_latest = float(irx_raw.iloc[-1]) / 100.0
+                return rf_step.fillna(0.0), rf_avg, rf_latest, True
+
+    rf_step = (1.0 + fallback_rate) ** (dt_days / 365.25) - 1.0
+    return rf_step.fillna(0.0), fallback_rate, fallback_rate, False
+
+
+def _ledoit_wolf_const_corr(returns_mat: np.ndarray, ann_factor: float) -> tuple[np.ndarray, float]:
+    """
+    Оценка ковариационной матрицы методом сжатия Ledoit-Wolf (2004) к цели постоянной корреляции.
+    Устраняет шум выборочной ковариации и защищает оптимизатор от переобучения.
+    Возвращает (shrunk_cov_annualized, shrinkage_delta).
+    """
+    X = np.asarray(returns_mat, dtype=float)
+    T, N = X.shape
+    if T < 5 or N <= 1:
+        cov = np.cov(X, rowvar=False, ddof=1) if T > 1 else np.zeros((N, N))
+        cov = np.atleast_2d(cov)
+        return cov * ann_factor, 0.0
+
+    Xc = X - np.mean(X, axis=0, keepdims=True)
+    S = (Xc.T @ Xc) / float(T)
+    var = np.diag(S).copy()
+    std = np.sqrt(np.maximum(var, 1e-14))
+
+    # Средняя попарная корреляция r_bar
+    outer_std = np.outer(std, std)
+    corr_mat = np.divide(S, outer_std, out=np.zeros_like(S), where=outer_std > 1e-14)
+    r_bar = float((np.sum(corr_mat) - N) / (N * (N - 1)))
+    r_bar = float(np.clip(r_bar, -0.95, 0.95))
+
+    F = r_bar * outer_std
+    np.fill_diagonal(F, var)
+
+    # pi_hat: асимптотическая дисперсия элементов S
+    X2 = Xc ** 2
+    pi_mat = (X2.T @ X2) / float(T) - (S ** 2)
+    pi_hat = float(np.sum(pi_mat))
+
+    # rho_hat: ковариация ошибок S и F
+    rho_diag = float(np.sum(np.diag(pi_mat)))
+    term1 = ((Xc ** 3).T @ Xc) / float(T)
+    term2 = var[:, None] * S
+    theta_mat = term1 - term2
+    np.fill_diagonal(theta_mat, 0.0)
+    std_ratio = np.divide(std[:, None], std[None, :], out=np.zeros_like(S), where=std[None, :] > 1e-14)
+    rho_off = 0.5 * r_bar * float(np.sum(std_ratio * theta_mat + std_ratio.T * theta_mat.T))
+    rho_hat = rho_diag + rho_off
+
+    # gamma_hat: квадрат нормы Фробениуса ||F - S||_F^2
+    gamma_hat = float(np.sum((F - S) ** 2))
+    if gamma_hat <= 1e-16:
+        delta = 1.0
+    else:
+        kappa = (pi_hat - rho_hat) / gamma_hat
+        delta = float(np.clip(kappa / float(T), 0.0, 1.0))
+
+    shrunk = (delta * F + (1.0 - delta) * S) * (float(T) / max(1.0, float(T - 1)))
+    return shrunk * ann_factor, round(delta, 2)
 
 
 def max_drawdown(returns_series: pd.Series) -> float:
@@ -1914,7 +2164,8 @@ def calc_composition_xray(
 
         for iso_code, c_share in (m.get("geo_countries") or {}).items():
             iso = str(iso_code).upper()
-            country_totals[iso] = country_totals.get(iso, 0.0) + w_pct * float(c_share)
+            if iso:
+                country_totals[iso] = country_totals.get(iso, 0.0) + w_pct * float(c_share)
 
         c_lbl = m.get("currency") or "USD"
         curr_totals[c_lbl] = curr_totals.get(c_lbl, 0.0) + w_pct
@@ -2048,50 +2299,90 @@ def calc_health_passport(
     corr_info: dict,
     broad_etf_weight: float,
     defensive_and_cash_weight: float,
+    rf_avg_pct: float = 4.0,
 ) -> dict:
     """Считает Паспорт здоровья портфеля: 5 осей радара (0–100), общий балл и архетип."""
     sharpe = float(metrics["sharpe"])
     bench_sharpe = float(metrics["bench_sharpe"])
+    cagr_pct = float(metrics["cagr_pct"])
     mdd_abs = abs(float(metrics["max_drawdown_pct"]))
     es_loss = max(0.0, -float(metrics["expected_shortfall_95_pct"]))
     ter = float(composition["ter_pct"])
     cash_pct = float(composition["cash_weight_pct"])
+    risky_pct = max(0.0, 100.0 - cash_pct)
+    broad_share_of_risky = (broad_etf_weight / risky_pct) if risky_pct >= 1.0 else 0.0
 
-    eff_base = np.clip(45.0 + sharpe * 40.0, 10.0, 95.0)
-    eff_bonus = np.clip((sharpe - bench_sharpe) * 18.0, -15.0, 15.0)
-    score_eff = int(round(float(np.clip(eff_base + eff_bonus, 10.0, 100.0))))
+    # 1. Эффективность (КПД)
+    if cash_pct >= 99.5:
+        # 0% кэш теряет к инфляции и безрисковой ставке; T-Bills сохраняют ликвидность, но без премии за риск
+        score_eff = 24 if cagr_pct < max(0.5, rf_avg_pct - 1.0) else 46
+    else:
+        eff_base = np.clip(45.0 + sharpe * 40.0, 10.0, 95.0)
+        eff_bonus = np.clip((sharpe - bench_sharpe) * 18.0, -15.0, 15.0)
+        score_eff = int(round(float(np.clip(eff_base + eff_bonus, 10.0, 100.0))))
 
-    actual_n = max(1, int(corr_info["actual_n"]))
+    # 2. Диверсификация
     eff_n = float(corr_info["effective_n"])
     top_sec = max(sectors_breakdown.values()) if sectors_breakdown else 100.0
-    top_hold = composition["top_holdings"][0]["total_pct"] if composition.get("top_holdings") else 0.0
-
-    eff_n_adj = eff_n + (broad_etf_weight / 100.0) * 2.5
-    div_eff_part = np.clip((eff_n_adj / 4.0) * 55.0, 10.0, 55.0)
-    div_sec_part = np.clip((1.0 - max(0.0, top_sec - 25.0) / 75.0) * 25.0, 0.0, 25.0)
-    div_hold_part = np.clip((1.0 - max(0.0, top_hold - 12.0) / 50.0) * 20.0, 0.0, 20.0)
-    score_div = int(round(float(np.clip(div_eff_part + div_sec_part + div_hold_part, 12.0, 100.0))))
-
-    mdd_score = np.clip(100.0 - max(0.0, mdd_abs - 8.0) * 1.65, 10.0, 100.0)
-    es_score = np.clip(100.0 - max(0.0, es_loss - 4.0) * 3.2, 10.0, 100.0)
-    buf_bonus = np.clip(defensive_and_cash_weight * 0.25, 0.0, 12.0)
-    score_res = int(round(float(np.clip(0.55 * mdd_score + 0.45 * es_score + buf_bonus, 12.0, 100.0))))
-
-    if cash_pct >= 99.5:
-        score_ctrl = 95
+    if composition.get("top_holdings"):
+        top_hold = float(composition["top_holdings"][0]["total_pct"])
     else:
-        max_rc = max((float(p["risk_contrib_pct"]) for p in positions_table), default=100.0)
-        max_gap = max(
-            (float(p["risk_contrib_pct"]) - float(p["weight_pct"]) for p in positions_table if not p.get("is_cash")),
+        # Для 100% золота / 100% биткоина / одного неширокого ETF не даём бесплатные 20/20 за пустой top_holdings
+        non_broad_max = max(
+            (float(p["weight_pct"]) for p in positions_table if not p.get("broad") and not p.get("is_cash")),
             default=0.0,
         )
-        ctrl_base = np.clip(100.0 - max(0.0, max_rc - 30.0) * 1.15, 15.0, 96.0)
+        top_hold = non_broad_max
+
+    if cash_pct >= 99.5:
+        score_div = 20
+    else:
+        eff_n_adj = eff_n + (broad_etf_weight / 100.0) * 2.5
+        div_eff_part = np.clip((eff_n_adj / 4.0) * 55.0, 10.0, 55.0)
+        div_sec_part = np.clip((1.0 - max(0.0, top_sec - 25.0) / 75.0) * 25.0, 0.0, 25.0)
+        div_hold_part = np.clip((1.0 - max(0.0, top_hold - 12.0) / 50.0) * 20.0, 0.0, 20.0)
+        score_div = int(round(float(np.clip(div_eff_part + div_sec_part + div_hold_part, 12.0, 100.0))))
+
+    # 3. Стрессоустойчивость
+    if cash_pct >= 99.5:
+        # Для 0% кэша учитываем риск инфляционного обесценения, для T-Bills — высокий защитный балл
+        score_res = 65 if cagr_pct < 0.5 else 82
+    else:
+        mdd_score = np.clip(100.0 - max(0.0, mdd_abs - 8.0) * 1.65, 10.0, 100.0)
+        es_score = np.clip(100.0 - max(0.0, es_loss - 4.0) * 3.2, 10.0, 100.0)
+        buf_bonus = np.clip(defensive_and_cash_weight * 0.25, 0.0, 12.0)
+        score_res = int(round(float(np.clip(0.55 * mdd_score + 0.45 * es_score + buf_bonus, 12.0, 100.0))))
+
+    # 4. Контроль риска (учитываем, что широкие индексные ETF вроде VOO/VT внутри уже диверсифицированы!)
+    if cash_pct >= 99.5:
+        score_ctrl = 72 if cagr_pct < 0.5 else 88
+    elif broad_share_of_risky >= 0.85:
+        # Например, 80% VOO + 20% CASH_MMF или 100% VWRA.L — риск несёт широкий индекс из сотен компаний
+        score_ctrl = int(round(float(np.clip(82.0 + defensive_and_cash_weight * 0.25, 80.0, 94.0))))
+    else:
+        non_broad_risky = [p for p in positions_table if not p.get("is_cash") and not p.get("broad")]
+        max_rc_non_broad = max((float(p["risk_contrib_pct"]) for p in non_broad_risky), default=0.0)
+        # Для широкого ETF берём сглажённый вклад в риск (0.45x), чтобы VOO+кэш не штрафовались как одиночная акция
+        max_rc_broad_eff = max(
+            (float(p["risk_contrib_pct"]) * 0.45 for p in positions_table if p.get("broad") and not p.get("is_cash")),
+            default=0.0,
+        )
+        eff_max_rc = max(max_rc_non_broad, max_rc_broad_eff)
+
+        # Разрыв между вкладом в риск и весом среди рисковой части
+        risky_scale = 100.0 / max(risky_pct, 1.0)
+        max_gap = max(
+            (
+                float(p["risk_contrib_pct"]) - float(p["weight_pct"]) * risky_scale
+                for p in non_broad_risky
+            ),
+            default=0.0,
+        )
+        ctrl_base = np.clip(100.0 - max(0.0, eff_max_rc - 30.0) * 1.15, 15.0, 96.0)
         ctrl_pen = np.clip(max(0.0, max_gap - 10.0) * 1.2, 0.0, 30.0)
-        if actual_n == 1 and broad_etf_weight >= 90.0:
-            ctrl_base = 82.0
-            ctrl_pen = 0.0
         score_ctrl = int(round(float(np.clip(ctrl_base - ctrl_pen, 15.0, 98.0))))
 
+    # 5. Издержки (TER)
     score_cost = int(round(float(np.clip(100.0 - ter * 110.0, 20.0, 100.0))))
 
     total_score = int(round(
@@ -2106,7 +2397,10 @@ def calc_health_passport(
     tech_pct = float(metrics["effective_tech_pct"])
     if cash_pct >= 70.0:
         archetype = "Денежный резерв"
-        subtitle = "Капитал в ожидании: минимальный риск, но доходность ограничена ставкой кэша."
+        subtitle = "Капитал в ожидании: минимальный рыночный риск, но доходность ограничена ставкой кэша."
+    elif broad_share_of_risky >= 0.80 and beta <= 1.10:
+        archetype = "Индексное ядро"
+        subtitle = "Широкая диверсификация через индексные фонды, низкие комиссии и контроль просадок."
     elif beta <= 0.75 and defensive_and_cash_weight >= 25.0:
         archetype = "Защитная крепость"
         subtitle = "Мягкие просадки и высокая устойчивость к рыночным штормам."
@@ -2118,7 +2412,7 @@ def calc_health_passport(
         subtitle = "Высокий потенциал роста, но глубокие просадки при коррекциях."
     elif score_ctrl < 52 or top_hold >= 25.0:
         archetype = "Концентрированная ставка"
-        subtitle = "Результат портфеля сильно зависит от 1–2 ключевых компаний."
+        subtitle = "Результат портфеля сильно зависит от 1–2 ключевых позиций."
     else:
         archetype = "Сбалансированный рост"
         subtitle = "Умеренное сочетание потенциала роста и контроля просадок."
@@ -2154,16 +2448,24 @@ def _project_box_simplex(v: np.ndarray, lb: np.ndarray, ub: np.ndarray, total: f
 def calc_max_sharpe_optimization(
     asset_rets: pd.DataFrame,
     risk_asset_rets: pd.DataFrame,
+    rf_daily_ret: pd.Series,
+    risk_rf_ret: pd.Series,
     risk_ann: float,
     calendar_years: float,
     tickers: list[str],
     weights: np.ndarray,
     metas: dict[str, dict],
-    risk_free_rate: float = 0.04,
+    spy_betas: dict[str, float],
+    rebalance: str = "annual",
     stock_cap: float = 0.30,
     etf_cap: float = 0.65,
 ) -> dict | None:
-    """Автооптимизатор весов по геометрическому Max Sharpe Ratio (с защитой Israelsen при CAGR <= rf)."""
+    """
+    Устойчивый автооптимизатор весов Max Sharpe:
+    - Ковариационная матрица: Ledoit-Wolf shrinkage (постоянная корреляция) — снижает шум;
+    - Ожидаемые избыточные доходности: байесовское сжатие выборочных данных к CAPM-равновесию — защита от переобучения;
+    - Оценка итоговых метрик (CAGR, Sharpe, MDD) — на фактическом симуляторе с выбранной ребалансировкой и ^IRX.
+    """
     risky_idx = [i for i, t in enumerate(tickers) if not metas[t].get("is_cash")]
     cash_idx = [i for i, t in enumerate(tickers) if metas[t].get("is_cash")]
 
@@ -2184,15 +2486,36 @@ def calc_max_sharpe_optimization(
     ub = np.minimum(raw_ub, risky_budget)
     cap_relaxed = False
 
-    if float(np.sum(ub)) < risky_budget - 1e-6:
-        scale = risky_budget / float(np.sum(ub))
-        ub = np.minimum(ub * scale + 0.02, risky_budget)
+    # Исправлено: при 2–3 акциях не запираем веса в 48–52%, а даём разумный простор для оптимизации
+    if float(np.sum(ub)) < risky_budget + 0.15:
+        if k == 2:
+            ub = np.full(k, min(risky_budget, max(0.80 * risky_budget, lb[0] + 0.10)), dtype=float)
+        else:
+            scale = risky_budget / max(float(np.sum(ub)), 1e-6)
+            ub = np.minimum(np.maximum(ub * scale + 0.20, (risky_budget / k) + 0.18), risky_budget)
         cap_relaxed = True
 
     ub = np.maximum(ub, lb + 1e-4)
 
-    R = asset_rets[tickers].values
-    cov_all = risk_asset_rets[tickers].cov().values * risk_ann
+    # Ledoit-Wolf shrinkage covariance только для рисковых активов (кэш имеет нулевой риск)
+    risky_tickers = [tickers[i] for i in risky_idx]
+    risky_excess_mat = risk_asset_rets[risky_tickers].sub(risk_rf_ret, axis=0).dropna()
+    if len(risky_excess_mat) < 15:
+        return None
+
+    cov_lw, lw_delta = _ledoit_wolf_const_corr(risky_excess_mat.values, risk_ann)
+
+    # Байесовское сжатие ожидаемых избыточных доходностей к CAPM prior
+    sample_mu = risky_excess_mat.mean(axis=0).values * risk_ann
+    prior_mu = np.array([
+        max(0.008, float(np.clip(spy_betas.get(t, 1.0), 0.10, 1.80)) * 0.055)
+        if not metas[t].get("defensive")
+        else 0.015
+        for t in risky_tickers
+    ], dtype=float)
+
+    sample_trust = float(np.clip(calendar_years / (calendar_years + 5.0), 0.15, 0.50))
+    shrunk_mu = sample_trust * sample_mu + (1.0 - sample_trust) * prior_mu
 
     base_cash_vec = np.zeros(len(tickers), dtype=float)
     for i in cash_idx:
@@ -2204,42 +2527,40 @@ def calc_max_sharpe_optimization(
             fw[idx] = w_r[pos]
         return fw
 
-    def _eval_portfolio(fw: np.ndarray) -> tuple[float, float, float, float, float]:
-        p_daily = R @ fw
-        one_plus = np.maximum(1.0 + p_daily, 1e-6)
-        cagr = math.exp(float(np.sum(np.log(one_plus))) / calendar_years) - 1.0
-        p_risk = risk_asset_rets[tickers].values @ fw
-        vol = float(np.std(p_risk, ddof=1) * math.sqrt(risk_ann)) if len(p_risk) > 1 else 0.0
-        excess = cagr - risk_free_rate
-        sharpe = (excess / vol) if vol > 1e-6 else 0.0
-        score = (excess / vol) if (excess >= 0.0 and vol > 1e-6) else (excess * max(vol, 1e-6))
-        mdd = max_drawdown(pd.Series(p_daily, index=asset_rets.index))
-        return cagr, vol, sharpe, score, mdd
+    def _shrunk_obj_and_grad(w_r: np.ndarray) -> tuple[float, np.ndarray]:
+        mu_p = float(w_r @ shrunk_mu)
+        var_p = float(w_r @ cov_lw @ w_r)
+        vol_p = math.sqrt(max(var_p, 1e-10))
+        grad_vol = (cov_lw @ w_r) / vol_p
 
-    def _obj_and_grad(w_r: np.ndarray) -> tuple[float, np.ndarray]:
-        fw = _full_w(w_r)
-        p_daily = R @ fw
-        one_plus = np.maximum(1.0 + p_daily, 1e-6)
-        log_wealth = float(np.sum(np.log(one_plus)))
-        cagr = math.exp(log_wealth / calendar_years) - 1.0
-        grad_cagr = ((1.0 + cagr) / calendar_years) * (R.T @ (1.0 / one_plus))
-
-        var = float(fw @ cov_all @ fw)
-        vol = math.sqrt(max(var, 1e-10))
-        grad_vol = (cov_all @ fw) / vol
-
-        excess = cagr - risk_free_rate
-        if excess >= 0.0:
-            score = excess / vol
-            grad_full = (grad_cagr / vol) - (excess / (vol * vol)) * grad_vol
+        if mu_p >= 0.0:
+            score = mu_p / vol_p
+            grad = (shrunk_mu / vol_p) - (mu_p / (vol_p * vol_p)) * grad_vol
         else:
-            score = excess * vol
-            grad_full = (grad_cagr * vol) + (excess * grad_vol)
-        return score, grad_full[risky_idx]
+            score = mu_p * vol_p
+            grad = (shrunk_mu * vol_p) + (mu_p * grad_vol)
+        return score, grad
+
+    def _eval_realized(fw: np.ndarray) -> tuple[float, float, float, float]:
+        p_daily = simulate_portfolio_returns(asset_rets[tickers], fw, rebalance=rebalance)
+        cagr = float((1.0 + p_daily).prod() ** (1.0 / calendar_years) - 1.0)
+        if risk_ann <= 60.0:
+            p_r = (1.0 + p_daily).resample("W-FRI").prod() - 1.0
+            p_r = p_r.reindex(risk_rf_ret.index).dropna()
+            ex = p_r - risk_rf_ret.reindex(p_r.index).fillna(0.0)
+        else:
+            p_r = p_daily
+            ex = p_r - rf_daily_ret.reindex(p_r.index).fillna(0.0)
+        vol = float(p_r.std(ddof=1) * math.sqrt(risk_ann)) if len(p_r) > 1 else 0.0
+        ex_vol = float(ex.std(ddof=1) * math.sqrt(risk_ann)) if len(ex) > 1 else 0.0
+        sharpe = float((ex.mean() * risk_ann) / ex_vol) if (vol > 1e-4 and ex_vol > 1e-6) else 0.0
+        mdd = max_drawdown(p_daily)
+        return cagr, vol, sharpe, mdd
 
     rng = np.random.default_rng(42)
+    w_cur_r = np.array([weights[i] for i in risky_idx], dtype=float)
     starts = [
-        _project_box_simplex(np.array([weights[i] for i in risky_idx], dtype=float), lb, ub, risky_budget),
+        _project_box_simplex(w_cur_r, lb, ub, risky_budget),
         _project_box_simplex(np.full(k, risky_budget / k, dtype=float), lb, ub, risky_budget),
     ]
     best_rand_w = starts[0]
@@ -2247,7 +2568,7 @@ def calc_max_sharpe_optimization(
     for _ in range(300):
         cand = rng.dirichlet(np.ones(k)) * risky_budget
         cand = _project_box_simplex(cand, lb, ub, risky_budget)
-        sc, _ = _obj_and_grad(cand)
+        sc, _ = _shrunk_obj_and_grad(cand)
         if sc > best_rand_sc:
             best_rand_sc = sc
             best_rand_w = cand
@@ -2258,14 +2579,14 @@ def calc_max_sharpe_optimization(
 
     for w0 in starts:
         w = w0.copy()
-        sc, g = _obj_and_grad(w)
+        sc, g = _shrunk_obj_and_grad(w)
         step = 0.25
         for _ in range(140):
             improved = False
             cur_step = step
             for _ in range(12):
                 w_new = _project_box_simplex(w + cur_step * g, lb, ub, risky_budget)
-                sc_new, g_new = _obj_and_grad(w_new)
+                sc_new, g_new = _shrunk_obj_and_grad(w_new)
                 if sc_new > sc + 1e-7:
                     w, sc, g = w_new, sc_new, g_new
                     step = min(0.5, cur_step * 1.25)
@@ -2279,7 +2600,6 @@ def calc_max_sharpe_optimization(
             best_w_r = w
 
     opt_weights = _full_w(best_w_r)
-
     pct_arr = np.round(opt_weights * 100.0, 1)
     for i in cash_idx:
         pct_arr[i] = round(float(weights[i] * 100.0), 1)
@@ -2296,10 +2616,16 @@ def calc_max_sharpe_optimization(
         pct_arr[target_idx] = round(max(0.1, pct_arr[target_idx] + residual), 1)
 
     opt_w_clean = pct_arr / 100.0
-    cur_cagr, cur_vol, cur_sharpe, cur_score, cur_mdd = _eval_portfolio(weights)
-    opt_cagr, opt_vol, opt_sharpe, opt_score, opt_mdd = _eval_portfolio(opt_w_clean)
+    cur_shrunk_sc, _ = _shrunk_obj_and_grad(w_cur_r)
+    opt_shrunk_sc, _ = _shrunk_obj_and_grad(np.array([opt_w_clean[i] for i in risky_idx], dtype=float))
 
-    if opt_score <= cur_score + 1e-6:
+    cur_cagr, cur_vol, cur_sharpe, cur_mdd = _eval_realized(weights)
+    opt_cagr, opt_vol, opt_sharpe, opt_mdd = _eval_realized(opt_w_clean)
+
+    max_w_change = float(np.max(np.abs(opt_w_clean - weights))) * 100.0
+    already_optimal = (opt_shrunk_sc - cur_shrunk_sc) < 0.015 and max_w_change < 3.0
+
+    if already_optimal:
         pct_arr = np.round(weights * 100.0, 1)
         for i in cash_idx:
             pct_arr[i] = round(float(weights[i] * 100.0), 1)
@@ -2307,13 +2633,7 @@ def calc_max_sharpe_optimization(
         if abs(residual_cur) >= 0.05:
             target_idx = max(risky_idx, key=lambda idx: pct_arr[idx])
             pct_arr[target_idx] = round(max(0.1, pct_arr[target_idx] + residual_cur), 1)
-        opt_cagr, opt_vol, opt_sharpe, opt_score, opt_mdd = cur_cagr, cur_vol, cur_sharpe, cur_score, cur_mdd
-        already_optimal = True
-    else:
-        if opt_cagr > risk_free_rate:
-            already_optimal = (opt_sharpe - cur_sharpe) < 0.02
-        else:
-            already_optimal = (opt_score - cur_score) < 0.002
+        opt_cagr, opt_vol, opt_sharpe, opt_mdd = cur_cagr, cur_vol, cur_sharpe, cur_mdd
 
     weights_diff = []
     for i, t in enumerate(tickers):
@@ -2332,7 +2652,9 @@ def calc_max_sharpe_optimization(
     return {
         "available": True,
         "already_optimal": already_optimal,
-        "negative_excess": bool(opt_cagr <= risk_free_rate),
+        "robust_shrinkage": True,
+        "lw_shrinkage": lw_delta,
+        "negative_excess": bool(opt_sharpe <= 0.0),
         "cash_locked_pct": round(cash_share * 100.0, 1),
         "stock_cap_pct": int(round(stock_cap * 100)),
         "cap_relaxed": cap_relaxed,
@@ -2340,6 +2662,7 @@ def calc_max_sharpe_optimization(
         "opt_sharpe": round(opt_sharpe, 2),
         "opt_cagr_pct": round(opt_cagr * 100.0, 1),
         "opt_vol_pct": round(opt_vol * 100.0, 1),
+        "current_mdd_pct": round(cur_mdd * 100.0, 1),
         "opt_mdd_pct": round(opt_mdd * 100.0, 1),
         "weights": weights_diff,
     }
@@ -2352,15 +2675,16 @@ def _generate_portfolio_ai_review(
     corr_info: dict,
     recovery: dict,
     bench_info: dict,
+    rebalance: str = "annual",
 ) -> dict | None:
-    """Короткий персонализированный разбор портфеля через Gemini (кэш 30 дней по составу и бенчмарку)."""
+    """Короткий персонализированный разбор портфеля через Gemini (кэш 30 дней по составу, бенчмарку и ребалансу)."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         return None
 
     sig_items = sorted((p["ticker"], round(p["weight_pct"], 1)) for p in positions_table)
-    sig_raw = json.dumps({"items": sig_items, "bench": bench_info["ticker"]}, ensure_ascii=False)
-    cache_key = "port_ai_v2:" + hashlib.sha256(sig_raw.encode("utf-8")).hexdigest()[:24]
+    sig_raw = json.dumps({"items": sig_items, "bench": bench_info["ticker"], "rebal": rebalance}, ensure_ascii=False)
+    cache_key = "port_ai_v3:" + hashlib.sha256(sig_raw.encode("utf-8")).hexdigest()[:24]
 
     with _db_conn() as conn:
         row = conn.execute(
@@ -2382,14 +2706,16 @@ def _generate_portfolio_ai_review(
     twins_str = ", ".join(f"{x['a']}-{x['b']} ({x['corr']})" for x in corr_info.get("twins", [])[:2]) or "нет"
     b_lbl = bench_info["label"]
     p_lbl = metrics["period_label"]
+    rebal_lbl = REBALANCE_MODES.get(rebalance, REBALANCE_MODES["annual"])["label"]
 
     prompt = (
         "Ты опытный риск-аналитик инвестиционного сообщества. Проанализируй портфель инвестора строго по фактам "
         "(без индивидуальных инвест-рекомендаций и призывов купить/продать конкретные тикеры).\n"
         f"Состав: {pos_str}\n"
-        f"Эталон сравнения: {b_lbl}. Фактический период расчёта: {p_lbl}.\n"
+        f"Эталон сравнения: {b_lbl}. Режим моделирования: {rebal_lbl}. Фактический период расчёта: {p_lbl}.\n"
         f"Метрики ({p_lbl}): CAGR {metrics['cagr_pct']}% ({b_lbl}: {metrics['bench_cagr_pct']}%), "
-        f"Бета {metrics['beta']}, Sharpe {metrics['sharpe']} ({b_lbl}: {metrics['bench_sharpe']}), "
+        f"Бета {metrics['beta']}, Альфа (Jensen) {metrics['alpha_pct']}%, "
+        f"Sharpe {metrics['sharpe']} ({b_lbl}: {metrics['bench_sharpe']}), "
         f"Макс. просадка {metrics['max_drawdown_pct']}%, восстановление: {recovery['label']}, "
         f"Доля Tech: {metrics['effective_tech_pct']}%, Доля кэша: {composition['cash_weight_pct']}%, "
         f"Сквозной P/E: {composition.get('portfolio_pe') or 'н/д'}, "
@@ -2561,7 +2887,7 @@ def build_drawdown_chart(
     start_date: pd.Timestamp,
     period_years: float | None = None,
 ) -> dict:
-    """Строит ряд просадок «Под водой» (в %) с bucket-min, чтобы точное дно просадки не терялось."""
+    """Строит ряд просадок «Под водой» (в %) с bucket-min и отдельной финальной точкой, чтобы дно никогда не терялось."""
     p_wealth = (1 + port_ret).cumprod()
     b_wealth = (1 + bench_ret).cumprod()
 
@@ -2575,11 +2901,13 @@ def build_drawdown_chart(
     n = len(dates_all)
     max_pts = 65
     if n > max_pts:
-        edges = np.linspace(0, n, max_pts + 1, dtype=int)
+        # Бакетуем первые n-1 точек в (max_pts - 1) бакетов по минимуму, а финальную точку добавляем отдельно
+        n_buckets = max_pts - 1
+        edges = np.linspace(0, n - 1, n_buckets + 1, dtype=int)
         dates_out = []
         p_out = []
         b_out = []
-        for k in range(max_pts):
+        for k in range(n_buckets):
             lo, hi = int(edges[k]), int(edges[k + 1])
             if hi <= lo:
                 continue
@@ -2589,9 +2917,9 @@ def build_drawdown_chart(
             dates_out.append(dates_all[min_idx].strftime("%m.%Y"))
             p_out.append(round(float(np.min(p_slice)), 1))
             b_out.append(round(float(np.min(b_slice)), 1))
-        dates_out[-1] = dates_all[-1].strftime("%m.%Y")
-        p_out[-1] = round(float(p_all[-1]), 1)
-        b_out[-1] = round(float(b_all[-1]), 1)
+        dates_out.append(dates_all[-1].strftime("%m.%Y"))
+        p_out.append(round(float(p_all[-1]), 1))
+        b_out.append(round(float(b_all[-1]), 1))
     else:
         dates_out = [d.strftime("%m.%Y") for d in dates_all]
         p_out = [round(float(v), 1) for v in p_all]
@@ -2610,10 +2938,15 @@ def build_drawdown_chart(
     }
 
 
-def _attach_virtual_cash_series(df: pd.DataFrame, cash_tickers: list[str]) -> pd.DataFrame:
+def _attach_virtual_cash_series(
+    df: pd.DataFrame,
+    cash_tickers: list[str],
+    rf_step_series: pd.Series | None = None,
+) -> pd.DataFrame:
     """
-    Добавляет синтетические ряды для виртуального кэша с постоянной доходностью на торговый шаг,
-    подогнанной под точный календарный CAGR (std = 0.0, cov = 0.0).
+    Добавляет синтетические ряды для виртуального кэша:
+    - CASH_USD: 0% годовых (плоская линия 100.0);
+    - CASH_MMF: фактическая динамическая ставка US T-Bills (^IRX) по дням.
     """
     if not cash_tickers or df.empty:
         return df
@@ -2622,12 +2955,19 @@ def _attach_virtual_cash_series(df: pd.DataFrame, cash_tickers: list[str]) -> pd
     total_years = max(0.0, (out.index[-1] - out.index[0]).days / 365.25)
     idx_arr = np.arange(len(out), dtype=float)
     for ct in cash_tickers:
-        rate = VIRTUAL_CASH[ct]["annual_rate"]
-        if rate == 0.0 or total_years <= 0.0:
+        if ct == "CASH_USD":
             out[ct] = 100.0
+        elif ct == "CASH_MMF" and rf_step_series is not None and not rf_step_series.empty:
+            rf_aligned = rf_step_series.reindex(out.index).fillna(0.0).copy()
+            rf_aligned.iloc[0] = 0.0
+            out[ct] = 100.0 * (1.0 + rf_aligned).cumprod().values
         else:
-            step_factor = (1.0 + rate) ** (total_years / n_steps)
-            out[ct] = 100.0 * (step_factor ** idx_arr)
+            rate = VIRTUAL_CASH[ct]["annual_rate"]
+            if rate == 0.0 or total_years <= 0.0:
+                out[ct] = 100.0
+            else:
+                step_factor = (1.0 + rate) ** (total_years / n_steps)
+                out[ct] = 100.0 * (step_factor ** idx_arr)
     return out
 
 
@@ -2649,12 +2989,40 @@ def _calc_relative_beta(asset_s: pd.Series, ref_s: pd.Series, use_weekly: bool) 
     return 1.0 if math.isnan(b) else float(b)
 
 
+def _clip_proxy_beta(raw_b: float, max_b: float) -> float:
+    """
+    Сохраняет защитные низкие беты (вплоть до 0.15) и отрицательные беты инверсных ETF (до -2.0),
+    не искажая их искусственным полом 0.65.
+    """
+    if raw_b < -0.15:
+        return float(np.clip(raw_b, -2.0, -0.15))
+    return float(np.clip(raw_b, 0.15, max_b))
+
+
+def _align_to_calendar(prices_full: pd.DataFrame, cols: list[str], target_index: pd.DatetimeIndex, max_gap_days: int = 7) -> pd.DataFrame:
+    """
+    Выравнивает котировки к торговому календарю эталона с защитой от выходных криптовалют:
+    для каждого тикера берётся его чистый ряд без NaN и выполняется ffill с допуском max_gap_days календарных дней.
+    """
+    aligned = {}
+    tol = pd.Timedelta(days=max_gap_days)
+    for col in cols:
+        if col not in prices_full.columns:
+            continue
+        s = prices_full[col].dropna()
+        if s.empty:
+            continue
+        s = s[~s.index.duplicated(keep="last")].sort_index()
+        aligned[col] = s.reindex(target_index, method="ffill", tolerance=tol)
+    return pd.DataFrame(aligned, index=target_index)
+
+
 def _fetch_metas_parallel(tickers: list[str]) -> dict[str, dict]:
-    """Параллельно загружает метаданные бумаг."""
+    """Параллельно загружает метаданные бумаг (ограничено до 4 потоков для стабильности Render)."""
     uniq = list(dict.fromkeys(tickers))
     if len(uniq) <= 1:
         return {t: get_asset_meta(t) for t in uniq}
-    workers = min(6, len(uniq))
+    workers = min(4, len(uniq))
     out: dict[str, dict] = {}
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futs = {t: pool.submit(get_asset_meta, t) for t in uniq}
@@ -2670,7 +3038,8 @@ def _analyze_portfolio_core(
     bench_pe: float,
     bench_key: str,
     bench_info: dict,
-    risk_free_rate: float = 0.04,
+    rebalance: str = "annual",
+    fallback_rf: float = 0.04,
 ) -> tuple[dict, dict]:
     bench_ticker = bench_info["ticker"]
     bench_label = bench_info["label"]
@@ -2692,7 +3061,7 @@ def _analyze_portfolio_core(
         if fx_sym:
             fx_tickers.append(fx_sym)
 
-    all_needed = list(set(real_tickers + [bench_ticker, "SPY"] + proxies + fx_tickers))
+    all_needed = list(set(real_tickers + [bench_ticker, "SPY", "^IRX"] + proxies + fx_tickers))
     prices_full = download_close_prices(all_needed, start="1999-12-01")
 
     missing = [t for t in real_tickers if t not in prices_full.columns or prices_full[t].dropna().empty]
@@ -2717,7 +3086,8 @@ def _analyze_portfolio_core(
     target_start = common_end - pd.DateOffset(years=5)
     cols_needed = list(dict.fromkeys(real_tickers + [bench_ticker]))
 
-    aligned_market = prices_full[cols_needed].ffill(limit=5).reindex(bench_dates)
+    # Выравнивание к торговому календарю эталона ДО ffill (защита от выходных BTC-USD / ETH-USD)
+    aligned_market = _align_to_calendar(prices_full, cols_needed, bench_dates, max_gap_days=7)
     recent_market = aligned_market.loc[aligned_market.index >= target_start].dropna()
     if len(recent_market) < 60:
         raise ValueError("Слишком короткая общая история торгов (< 60 дней) для точного расчёта.")
@@ -2732,12 +3102,26 @@ def _analyze_portfolio_core(
                 latest_first = first_dt
                 limiting_ticker = t
 
-    recent_prices = _attach_virtual_cash_series(recent_market, cash_tickers)
+    # Динамическая безрисковая ставка ^IRX (13-Week US T-Bills)
+    rf_step_recent, rf_avg, rf_latest, used_live_irx = _build_rf_step_series(
+        prices_full, recent_market.index, fallback_rate=fallback_rf
+    )
+    if "CASH_MMF" in metas:
+        metas["CASH_MMF"] = {
+            **metas["CASH_MMF"],
+            "annual_rate": rf_latest,
+            "div_yield": round(rf_latest * 100.0, 2),
+        }
+
+    recent_prices = _attach_virtual_cash_series(recent_market, cash_tickers, rf_step_series=rf_step_recent)
 
     rets = recent_prices.pct_change().dropna()
     asset_rets = rets[tickers]
     bench_ret = rets[bench_ticker]
-    port_ret = pd.Series(asset_rets.values @ weights, index=rets.index)
+    rf_daily_ret = rf_step_recent.reindex(rets.index).fillna(0.0)
+
+    # Симуляция доходности портфеля с выбранной ребалансировкой ('annual' или 'none')
+    port_ret = simulate_portfolio_returns(asset_rets, weights, rebalance=rebalance)
 
     calendar_years = max(0.15, (recent_prices.index[-1] - recent_prices.index[0]).days / 365.25)
     period_years = round(calendar_years, 1)
@@ -2749,32 +3133,31 @@ def _analyze_portfolio_core(
     use_weekly_risk = has_non_us_exchange and len(weekly_rets) >= 26
 
     if use_weekly_risk:
-        if cash_tickers:
-            weekly_rets = weekly_rets.copy()
-            for ct in cash_tickers:
-                c_rate = VIRTUAL_CASH[ct]["annual_rate"]
-                weekly_rets[ct] = ((1.0 + c_rate) ** (calendar_years / max(1, len(weekly_rets))) - 1.0) if c_rate > 0 else 0.0
         risk_asset_rets = weekly_rets[tickers]
         risk_bench_ret = weekly_rets[bench_ticker]
-        risk_port_ret = pd.Series(risk_asset_rets.values @ weights, index=weekly_rets.index)
+        risk_port_ret = ((1.0 + port_ret).resample("W-FRI").prod() - 1.0).reindex(weekly_rets.index).fillna(0.0)
+        risk_rf_ret = ((1.0 + rf_daily_ret).resample("W-FRI").prod() - 1.0).reindex(weekly_rets.index).fillna(0.0)
         risk_ann = 52.0
     else:
         risk_asset_rets = asset_rets
         risk_bench_ret = bench_ret
         risk_port_ret = port_ret
+        risk_rf_ret = rf_daily_ret
         risk_ann = 252.0
 
     chart_data = build_growth_chart(port_ret, bench_ret, recent_prices.index[0], period_years=period_years)
     drawdown_data = build_drawdown_chart(port_ret, bench_ret, recent_prices.index[0], period_years=period_years)
 
+    # Доходность по годам (используем тот же режим ребалансировки и динамический ^IRX)
     is_latest_ytd = (common_end.month < 12 or common_end.day < 25)
     last_full_year = int(common_end.year) - 1 if is_latest_ytd else int(common_end.year)
     annual_start = pd.Timestamp(year=last_full_year - 5, month=12, day=20)
     annual_market = aligned_market.loc[aligned_market.index >= annual_start].dropna()
     if len(annual_market) >= 2:
-        annual_prices = _attach_virtual_cash_series(annual_market, cash_tickers)
+        rf_step_annual, _, _, _ = _build_rf_step_series(prices_full, annual_market.index, fallback_rate=fallback_rf)
+        annual_prices = _attach_virtual_cash_series(annual_market, cash_tickers, rf_step_series=rf_step_annual)
         annual_rets = annual_prices.pct_change().dropna()
-        annual_port_ret = pd.Series(annual_rets[tickers].values @ weights, index=annual_rets.index)
+        annual_port_ret = simulate_portfolio_returns(annual_rets[tickers], weights, rebalance=rebalance)
         annual_bench_ret = annual_rets[bench_ticker]
         annual_returns = calc_annual_returns(annual_port_ret, annual_bench_ret)
     else:
@@ -2783,14 +3166,21 @@ def _analyze_portfolio_core(
     recovery_stats = calc_recovery_stats(port_ret)
     corr_info = calc_correlation_pairs(risk_asset_rets, tickers, weights, metas)
 
-    var_m = float(np.var(risk_bench_ret, ddof=1))
-    port_vol = float(risk_port_ret.std() * np.sqrt(risk_ann))
-    bench_vol = float(risk_bench_ret.std() * np.sqrt(risk_ann))
+    # Согласованная арифметическая регрессия избыточных доходностей (Jensen's Alpha, Sharpe, Sortino) + геометрический CAGR
+    ex_port = risk_port_ret - risk_rf_ret
+    ex_bench = risk_bench_ret - risk_rf_ret
 
-    if port_vol > 1e-6 and var_m > 0:
-        cov_pm = float(np.cov(risk_port_ret, risk_bench_ret)[0, 1])
+    var_m = float(np.var(ex_bench, ddof=1))
+    port_vol = float(risk_port_ret.std(ddof=1) * np.sqrt(risk_ann))
+    bench_vol = float(risk_bench_ret.std(ddof=1) * np.sqrt(risk_ann))
+    ex_port_vol = float(ex_port.std(ddof=1) * np.sqrt(risk_ann))
+    ex_bench_vol = float(ex_bench.std(ddof=1) * np.sqrt(risk_ann))
+
+    is_pure_cash = all(metas[t].get("is_cash") for t in tickers)
+    if (not is_pure_cash) and port_vol > 1e-4 and var_m > 1e-10:
+        cov_pm = float(np.cov(ex_port, ex_bench)[0, 1])
         port_beta = cov_pm / var_m
-        corr_bench = float(risk_port_ret.corr(risk_bench_ret))
+        corr_bench = float(ex_port.corr(ex_bench))
         if math.isnan(corr_bench):
             corr_bench = 0.0
     else:
@@ -2800,16 +3190,18 @@ def _analyze_portfolio_core(
     port_cagr = float((1 + port_ret).prod() ** (1.0 / calendar_years) - 1)
     bench_cagr = float((1 + bench_ret).prod() ** (1.0 / calendar_years) - 1)
 
-    alpha = float(port_cagr - (risk_free_rate + port_beta * (bench_cagr - risk_free_rate)))
-    sharpe = float((port_cagr - risk_free_rate) / port_vol) if port_vol > 1e-6 else 0.0
-    bench_sharpe = float((bench_cagr - risk_free_rate) / bench_vol) if bench_vol > 1e-6 else 0.0
-
-    if port_vol > 1e-6:
-        downside = np.minimum(0, risk_port_ret - risk_free_rate / risk_ann)
-        downside_dev = float(np.sqrt(np.mean(downside ** 2)) * np.sqrt(risk_ann))
-        sortino = float((port_cagr - risk_free_rate) / downside_dev) if downside_dev > 1e-6 else 0.0
-    else:
+    if is_pure_cash:
+        alpha = float(ex_port.mean() * risk_ann)
+        sharpe = 0.0
         sortino = 0.0
+    else:
+        alpha = float((ex_port.mean() - port_beta * ex_bench.mean()) * risk_ann)
+        sharpe = float((ex_port.mean() * risk_ann) / ex_port_vol) if ex_port_vol > 1e-6 else 0.0
+        downside = np.minimum(0.0, ex_port)
+        downside_dev = float(np.sqrt(np.mean(downside ** 2)) * np.sqrt(risk_ann))
+        sortino = float((ex_port.mean() * risk_ann) / downside_dev) if downside_dev > 1e-6 else 0.0
+
+    bench_sharpe = float((ex_bench.mean() * risk_ann) / ex_bench_vol) if ex_bench_vol > 1e-6 else 0.0
 
     port_mdd = max_drawdown(port_ret)
     bench_mdd = max_drawdown(bench_ret)
@@ -2836,9 +3228,9 @@ def _analyze_portfolio_core(
             a_beta = 0.0
             a_vol_pct = 0.0
         else:
-            a_ret = risk_asset_rets[t]
-            a_beta = float(np.cov(a_ret, risk_bench_ret)[0, 1] / var_m) if var_m > 0 else 1.0
-            a_vol_pct = float(a_ret.std() * np.sqrt(risk_ann) * 100)
+            a_ex = risk_asset_rets[t] - risk_rf_ret
+            a_beta = float(np.cov(a_ex, ex_bench)[0, 1] / var_m) if var_m > 1e-10 else 1.0
+            a_vol_pct = float(risk_asset_rets[t].std(ddof=1) * np.sqrt(risk_ann) * 100)
         profile, factor = classify_position(m, a_beta, a_vol_pct, mcap_usd_map[t])
         positions_table.append({
             "ticker": t,
@@ -2969,8 +3361,9 @@ def _analyze_portfolio_core(
 
     spy_recent_idx = recent_market.index
     proxy_cols = [c for c in dict.fromkeys(real_tickers + ["SPY"] + proxies) if c in prices_full.columns]
-    recent_for_proxy = prices_full[proxy_cols].ffill(limit=5).reindex(spy_recent_idx)
+    recent_for_proxy = _align_to_calendar(prices_full, proxy_cols, spy_recent_idx, max_gap_days=7)
 
+    # Модель DCA (геометрическая медианная доходность без обрушения в минус на волатильных активах)
     cash_w = float(sum(weights[i] for i, t in enumerate(tickers) if metas[t].get("is_cash")))
     cash_contrib_rate = float(
         sum(weights[i] * float(metas[t]["annual_rate"] or 0.0) for i, t in enumerate(tickers) if metas[t].get("is_cash"))
@@ -2987,32 +3380,41 @@ def _analyze_portfolio_core(
             port_alpha_spy = alpha
         elif "SPY" in recent_for_proxy.columns and not recent_for_proxy["SPY"].dropna().empty:
             spy_s = recent_for_proxy["SPY"].dropna()
-            spy_daily_r = spy_s.pct_change().dropna()
             if use_weekly_risk:
                 spy_risk_r = spy_s.resample("W-FRI").last().dropna().pct_change().dropna()
             else:
-                spy_risk_r = spy_daily_r
-            aligned_spy = pd.concat([risk_port_ret.rename("p"), spy_risk_r.rename("s")], axis=1).dropna()
-            var_spy = float(np.var(aligned_spy["s"], ddof=1)) if len(aligned_spy) > 10 else 0.0
-            if var_spy > 1e-10 and port_vol > 1e-6:
-                port_beta_spy = float(np.cov(aligned_spy["p"], aligned_spy["s"])[0, 1] / var_spy)
+                spy_risk_r = spy_s.pct_change().dropna()
+            aligned_spy = pd.concat([
+                risk_port_ret.rename("p"),
+                spy_risk_r.rename("s"),
+                risk_rf_ret.rename("rf"),
+            ], axis=1).dropna()
+            ex_p_s = aligned_spy["p"] - aligned_spy["rf"]
+            ex_s = aligned_spy["s"] - aligned_spy["rf"]
+            var_spy = float(np.var(ex_s, ddof=1)) if len(aligned_spy) > 10 else 0.0
+            if var_spy > 1e-10 and port_vol > 1e-4:
+                port_beta_spy = float(np.cov(ex_p_s, ex_s)[0, 1] / var_spy)
             else:
                 port_beta_spy = port_beta
-            spy_cagr = float((1 + spy_daily_r).prod() ** (1.0 / calendar_years) - 1) if len(spy_daily_r) > 0 else bench_cagr
-            port_alpha_spy = float(port_cagr - (risk_free_rate + port_beta_spy * (spy_cagr - risk_free_rate)))
+            port_alpha_spy = float((ex_p_s.mean() - port_beta_spy * ex_s.mean()) * risk_ann)
         else:
             port_beta_spy = port_beta
             port_alpha_spy = alpha
 
-        alpha_adj_spy = float(np.clip(port_alpha_spy * 0.20, -0.03, 0.03))
-        arith_exp = cash_contrib_rate + risky_w * risk_free_rate + port_beta_spy * 0.055 + alpha_adj_spy
-        dca_base_rate = float(np.clip(arith_exp - 0.5 * (port_vol ** 2), -0.05, 0.15))
+        alpha_adj_spy = float(np.clip(port_alpha_spy * 0.20, -0.025, 0.025))
+        # Медианная (геометрическая) премия за риск рынка ~5.0% годовых поверх текущей ставки T-Bills
+        eff_beta = float(np.clip(port_beta_spy, -0.5, 1.75))
+        geom_exp = cash_contrib_rate + risky_w * rf_latest + eff_beta * 0.050 + alpha_adj_spy
+        floor_r = -0.02 if port_beta_spy < -0.1 else 0.015
+        dca_base_rate = float(np.clip(geom_exp, floor_r, 0.145))
         dca_vol = port_vol
 
     dca_model = {
         "base_rate": round(dca_base_rate, 4),
         "vol": round(dca_vol, 4),
         "beta_spy": round(port_beta_spy, 2),
+        "rf_latest": round(rf_latest, 4),
+        "inflation_rate": 0.028,
     }
 
     beta_to_proxy: dict[str, float] = {}
@@ -3029,26 +3431,27 @@ def _analyze_portfolio_core(
         t_non_us = _is_non_us_ticker(t)
         p_t = m["proxy"]
         fb_t = m.get("proxy_fallback") or "SPY"
-        max_b = 2.0 if m.get("is_crypto") else 1.45
+        max_b = 2.0 if m.get("is_crypto") else 1.50
 
         if m.get("proxy_exact_track") or p_t == t or p_t not in recent_for_proxy.columns:
             beta_to_proxy[t] = 1.0
         else:
             raw_bp = _calc_relative_beta(recent_for_proxy[t], recent_for_proxy[p_t], use_weekly=t_non_us)
-            beta_to_proxy[t] = float(np.clip(raw_bp, 0.65, max_b))
+            beta_to_proxy[t] = _clip_proxy_beta(raw_bp, max_b)
 
         if fb_t == t or fb_t not in recent_for_proxy.columns:
             beta_to_fallback[t] = 1.0
         else:
             raw_bfb = _calc_relative_beta(recent_for_proxy[t], recent_for_proxy[fb_t], use_weekly=t_non_us)
-            beta_to_fallback[t] = float(np.clip(raw_bfb, 0.65, max_b))
+            beta_to_fallback[t] = _clip_proxy_beta(raw_bfb, max_b)
 
         if "SPY" in recent_for_proxy.columns and t != "SPY":
             raw_bs = _calc_relative_beta(recent_for_proxy[t], recent_for_proxy["SPY"], use_weekly=t_non_us)
-            beta_to_spy[t] = float(np.clip(raw_bs, 0.65, max(1.50, max_b)))
+            beta_to_spy[t] = _clip_proxy_beta(raw_bs, max(1.55, max_b))
         else:
             beta_to_spy[t] = 1.0
 
+    # Стресс-тест по историческим кризисам (с честным режимом ребалансировки и динамическим ^IRX для кэша)
     crisis_results = []
     for c in CRISES:
         window = prices_full.loc[c["start"]:c["end"]]
@@ -3060,9 +3463,13 @@ def _analyze_portfolio_core(
         if spy_ret.empty:
             continue
 
+        rf_step_c, _, _, _ = _build_rf_step_series(prices_full, spy_idx, fallback_rate=fallback_rf)
+        rf_c_ret = rf_step_c.reindex(spy_ret.index).fillna(0.0)
+
         b_col = window[bench_ticker].dropna() if bench_ticker in window.columns else pd.Series(dtype=float)
         if len(b_col) >= len(spy_col) * 0.8:
-            ref_ret = b_col.reindex(spy_idx).ffill(limit=5).pct_change().reindex(spy_ret.index).fillna(0.0)
+            b_al = _align_to_calendar(window, [bench_ticker], spy_idx, max_gap_days=7)[bench_ticker]
+            ref_ret = b_al.pct_change().reindex(spy_ret.index).fillna(0.0)
             c_bench_label = bench_info["short"]
             c_bench_fallback = False
         else:
@@ -3071,18 +3478,21 @@ def _analyze_portfolio_core(
             c_bench_fallback = (bench_ticker != "SPY")
 
         ref_dd = max_drawdown(ref_ret)
-        synth_port_ret = pd.Series(0.0, index=spy_ret.index)
         used_proxy = False
+        crisis_asset_rets: dict[str, pd.Series] = {}
 
-        for i, t in enumerate(tickers):
+        for t in tickers:
             m = metas[t]
             if m.get("is_cash"):
-                daily_r = ((1.0 + m["annual_rate"]) ** (1.0 / 252.0) - 1.0) if m["annual_rate"] > 0 else 0.0
-                r = pd.Series(daily_r, index=spy_ret.index)
+                if t == "CASH_USD":
+                    r = pd.Series(0.0, index=spy_ret.index)
+                else:
+                    r = rf_c_ret.copy()
             else:
                 col = window[t].dropna() if t in window.columns else pd.Series(dtype=float)
                 if len(col) >= len(spy_col) * 0.8:
-                    r = window[t].ffill(limit=5).reindex(spy_idx).pct_change().reindex(spy_ret.index).fillna(0.0)
+                    t_al = _align_to_calendar(window, [t], spy_idx, max_gap_days=7)[t]
+                    r = t_al.pct_change().reindex(spy_ret.index).fillna(0.0)
                 else:
                     used_proxy = True
                     proxy_ticker = m["proxy"]
@@ -3090,12 +3500,16 @@ def _analyze_portfolio_core(
                     p_col = window[proxy_ticker].dropna() if proxy_ticker in window.columns else pd.Series(dtype=float)
                     fb_col = window[fb_ticker].dropna() if fb_ticker in window.columns else pd.Series(dtype=float)
 
-                    if len(p_col) >= len(spy_col) * 0.8:
-                        p_ret = window[proxy_ticker].ffill(limit=5).reindex(spy_idx).pct_change().reindex(spy_ret.index).fillna(0.0)
+                    # Для GC=F (золото стартует в конце авг. 2000) принимаем покрытие >= 65%
+                    min_cov = 0.65 if proxy_ticker == "GC=F" else 0.80
+                    if len(p_col) >= len(spy_col) * min_cov:
+                        p_al = _align_to_calendar(window, [proxy_ticker], spy_idx, max_gap_days=7)[proxy_ticker]
+                        p_ret = p_al.pct_change().reindex(spy_ret.index).fillna(0.0)
                         scale = 1.0 if (m.get("defensive") or m.get("proxy_exact_track")) else beta_to_proxy.get(t, 1.0)
                         r = (p_ret * scale).clip(lower=-0.95)
                     elif len(fb_col) >= len(spy_col) * 0.8:
-                        fb_ret = window[fb_ticker].ffill(limit=5).reindex(spy_idx).pct_change().reindex(spy_ret.index).fillna(0.0)
+                        fb_al = _align_to_calendar(window, [fb_ticker], spy_idx, max_gap_days=7)[fb_ticker]
+                        fb_ret = fb_al.pct_change().reindex(spy_ret.index).fillna(0.0)
                         scale = 1.0 if m.get("defensive") else beta_to_fallback.get(t, 1.0)
                         r = (fb_ret * scale).clip(lower=-0.95)
                     elif m.get("defensive"):
@@ -3103,8 +3517,10 @@ def _analyze_portfolio_core(
                     else:
                         scale = beta_to_spy.get(t, 1.0)
                         r = (spy_ret * scale).clip(lower=-0.95)
-            synth_port_ret += r * weights[i]
+            crisis_asset_rets[t] = r
 
+        crisis_df = pd.DataFrame(crisis_asset_rets, index=spy_ret.index)[tickers]
+        synth_port_ret = simulate_portfolio_returns(crisis_df, weights, rebalance=rebalance)
         port_dd = max_drawdown(synth_port_ret)
         crisis_results.append({
             "name": c["name"],
@@ -3147,7 +3563,7 @@ def _analyze_portfolio_core(
         verdict = (
             f"Капитал в безрисковом резерве: за период ({period_label}) доходность составила {port_cagr*100:.1f}% годовых "
             f"против {bench_cagr*100:.1f}% у {bench_label} при нулевой просадке. "
-            f"Это защитная пауза для сохранения ликвидности, но на длинном горизонте она уступает инфляции и рынку акций."
+            f"Это защитная пауза для сохранения ликвидности, но на длинном горизонте она уступает рынку акций."
         )
     elif sharpe > bench_sharpe + 0.1 and alpha > 0:
         verdict = (
@@ -3167,6 +3583,7 @@ def _analyze_portfolio_core(
             f"(альфа {alpha*100:+.1f}%, макс. просадка за {period_label}: {port_mdd*100:.1f}%). Риск в целом соответствует получаемой доходности."
         )
 
+    rebal_info = REBALANCE_MODES.get(rebalance, REBALANCE_MODES["annual"])
     metrics_dict = {
         "beta": round(port_beta, 2),
         "alpha_pct": round(alpha * 100, 1),
@@ -3177,6 +3594,9 @@ def _analyze_portfolio_core(
         "sharpe": round(sharpe, 2),
         "bench_sharpe": round(bench_sharpe, 2),
         "sortino": round(sortino, 2),
+        "rf_avg_pct": round(rf_avg * 100, 2),
+        "rf_latest_pct": round(rf_latest * 100, 2),
+        "rf_dynamic": bool(used_live_irx),
         "expected_shortfall_95_pct": round(expected_shortfall_95 * 100, 1),
         "max_drawdown_pct": round(port_mdd * 100, 1),
         "bench_max_drawdown_pct": round(bench_mdd * 100, 1),
@@ -3193,6 +3613,8 @@ def _analyze_portfolio_core(
         "limiting_ticker": limiting_ticker,
         "period_start": actual_start.strftime("%m.%Y"),
         "period_end": recent_prices.index[-1].strftime("%m.%Y"),
+        "rebalance": rebal_info["code"],
+        "rebalance_label": rebal_info["short"],
     }
 
     health_passport = calc_health_passport(
@@ -3203,17 +3625,21 @@ def _analyze_portfolio_core(
         corr_info,
         broad_etf_weight,
         defensive_and_cash_weight,
+        rf_avg_pct=rf_avg * 100.0,
     )
 
     optimization = calc_max_sharpe_optimization(
-        asset_rets,
-        risk_asset_rets,
-        risk_ann,
-        calendar_years,
-        tickers,
-        weights,
-        metas,
-        risk_free_rate=risk_free_rate,
+        asset_rets=asset_rets,
+        risk_asset_rets=risk_asset_rets,
+        rf_daily_ret=rf_daily_ret,
+        risk_rf_ret=risk_rf_ret,
+        risk_ann=risk_ann,
+        calendar_years=calendar_years,
+        tickers=tickers,
+        weights=weights,
+        metas=metas,
+        spy_betas=beta_to_spy,
+        rebalance=rebalance,
         stock_cap=0.30,
         etf_cap=0.65,
     )
@@ -3224,6 +3650,7 @@ def _analyze_portfolio_core(
             "label": bench_label,
             "short": bench_info["short"],
         },
+        "rebalance": rebal_info,
         "warnings": fx_warnings,
         "metrics": metrics_dict,
         "dca_model": dca_model,
@@ -3255,6 +3682,7 @@ def _analyze_portfolio_core(
         "corr_info": corr_info,
         "recovery": recovery_stats,
         "bench_info": bench_info,
+        "rebalance": rebalance,
     }
     return result, ai_ctx
 
@@ -3262,6 +3690,7 @@ def _analyze_portfolio_core(
 def analyze_portfolio(
     positions: list[dict],
     benchmark: str = "SPY",
+    rebalance: str = "annual",
     risk_free_rate: float = 0.04,
 ) -> dict:
     if not positions:
@@ -3274,9 +3703,14 @@ def analyze_portfolio(
         bench_key = "SPY"
     bench_info = BENCHMARKS[bench_key]
 
+    rebal_key = (rebalance or "annual").strip().lower()
+    if rebal_key not in REBALANCE_MODES:
+        rebal_key = "annual"
+
     merged: dict[str, float] = {}
     for p in positions:
-        sym = p["ticker"].strip().upper()
+        raw_sym = p["ticker"].strip().upper()
+        sym = INPUT_TICKER_ALIASES.get(raw_sym, raw_sym)
         w = float(p["weight"])
         if not math.isfinite(w) or w <= 0:
             raise ValueError("Вес каждой бумаги должен быть конечным числом больше 0.")
@@ -3286,15 +3720,16 @@ def analyze_portfolio(
     raw_weights = np.array([merged[t] for t in tickers], dtype=float)
     weights = raw_weights / raw_weights.sum()
 
-    all_meta_tickers = list(dict.fromkeys(tickers + [bench_info["ticker"]]))
-    fetched_metas = _fetch_metas_parallel(all_meta_tickers)
-    metas = {t: fetched_metas[t] for t in tickers}
-    bench_pe = fetched_metas[bench_info["ticker"]].get("pe") or bench_info["pe"]
-
+    # Захват семафора ДО параллельной загрузки метаданных защищает Render от OOM и бана Yahoo
     acquired = _CALC_SEM.acquire(timeout=20)
     if not acquired:
         raise TimeoutError("Сервер занят другими расчётами.")
     try:
+        all_meta_tickers = list(dict.fromkeys(tickers + [bench_info["ticker"]]))
+        fetched_metas = _fetch_metas_parallel(all_meta_tickers)
+        metas = {t: fetched_metas[t] for t in tickers}
+        bench_pe = fetched_metas[bench_info["ticker"]].get("pe") or bench_info["pe"]
+
         result, ai_ctx = _analyze_portfolio_core(
             tickers=tickers,
             weights=weights,
@@ -3302,7 +3737,8 @@ def analyze_portfolio(
             bench_pe=bench_pe,
             bench_key=bench_key,
             bench_info=bench_info,
-            risk_free_rate=risk_free_rate,
+            rebalance=rebal_key,
+            fallback_rf=risk_free_rate,
         )
     finally:
         _CALC_SEM.release()
